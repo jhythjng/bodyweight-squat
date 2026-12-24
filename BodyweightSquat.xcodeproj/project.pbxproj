@@ -1,0 +1,559 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00CD1BD96CF41F233379BC62 /* WorkoutDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E93C06942A42005746AE9D4 /* WorkoutDetailView.swift */; };
+		1088D572FA6977078CB3B005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 769D6EE1D0A85F562E125C35 /* Assets.xcassets */; };
+		12AEE9D306820EA567FBC2E1 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */; };
+		16ED874BF07E6E351C9DAF8E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9AE9E520DD1F02A5EFAE588 /* SettingsView.swift */; };
+		22539201565BBBCDE8554199 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 416074B85D56007E8CE3C448 /* RootView.swift */; };
+		25C564D13B289ADB5C9313AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 956FEB6355F997F8BA580D9E /* Assets.xcassets */; };
+		323CE18F43DC8404C649EF77 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588335088416BE43A1B87134 /* Theme.swift */; };
+		4003515F78166E9C3F9723C3 /* WorkoutFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */; };
+		4D4461B86317ABB5ED0B6264 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9EAB7A98575CCBB79CB637 /* WorkoutView.swift */; };
+		5B273BD1E1940A1797D2FCFA /* WorkoutSensors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A043B9BE12CB5D697E9BBFAC /* WorkoutSensors.swift */; };
+		5B4B1A43ACBEBDDAA61DDCF8 /* WorkoutFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */; };
+		5E65429F2D59F226217E355F /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C661602CCD30DDA112405BCA /* WatchApp.swift */; };
+		7012BE1DAD5CA3712780182B /* FakeSquats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */; };
+		7A1413600B337920CE36A2D0 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 597CA2D0AAD9567EF3EC566D /* Workout.swift */; };
+		96C1C7C217F9E2F2A08EAA94 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051CEC9C3001ACE7B9139726 /* PhoneLink.swift */; };
+		A88F69AEB5904BB01A7EAD31 /* FakeSquats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */; };
+		ABC2B44C05C48F596303D582 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B206EC3DC12E6F1F2CEFFE05 /* HomeView.swift */; };
+		ACF62E4BF0C7C833CA84FDFB /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02B89137612C4A2D6A608B /* Settings.swift */; };
+		BCC8637091D711D842031132 /* SquatCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */; };
+		C8DAF0BC4C530CA0F74F46C2 /* SquatCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */; };
+		C91D73172D7AF5F48FEBB3F1 /* Trainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3093FF904B4B58D4FA6A3BC6 /* Trainer.swift */; };
+		DE1022369C9E3CEBC1641504 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */; };
+		E1FD475D820302684592F0C9 /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = D831A896AEF84879DFDB8A8A /* Voice.swift */; };
+		E370EA4A2CFABE1FF3B7D7C2 /* SquatWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0E6098C285400E37BFBC752A /* SquatWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E5A3910AE842562DED04D91C /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 597CA2D0AAD9567EF3EC566D /* Workout.swift */; };
+		E95B02D887A084F91ED82F97 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847E3A9B443C38F2DE300613 /* Library.swift */; };
+		EC5CB5DCAC37B3794522ED01 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02B89137612C4A2D6A608B /* Settings.swift */; };
+		ED363DD2E635A108E60C8265 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */; };
+		F20DEE69F89E0A22E0DFF01A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588335088416BE43A1B87134 /* Theme.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		23691D4FCBC0B371C8B63DF5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C33695792ACC72AB8164A206 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EED9D274E15CBEEA8354B326;
+			remoteInfo = SquatWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		52CA46F9B8B198BEF781935D /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				E370EA4A2CFABE1FF3B7D7C2 /* SquatWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		051CEC9C3001ACE7B9139726 /* PhoneLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
+		0E6098C285400E37BFBC752A /* SquatWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SquatWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutFlow.swift; sourceTree = "<group>"; };
+		2E93C06942A42005746AE9D4 /* WorkoutDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutDetailView.swift; sourceTree = "<group>"; };
+		3093FF904B4B58D4FA6A3BC6 /* Trainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Trainer.swift; sourceTree = "<group>"; };
+		40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FakeSquats.swift; sourceTree = "<group>"; };
+		416074B85D56007E8CE3C448 /* RootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		4B9EAB7A98575CCBB79CB637 /* WorkoutView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
+		588335088416BE43A1B87134 /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		597CA2D0AAD9567EF3EC566D /* Workout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Workout.swift; sourceTree = "<group>"; };
+		68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
+		769D6EE1D0A85F562E125C35 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7C02B89137612C4A2D6A608B /* Settings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+		847E3A9B443C38F2DE300613 /* Library.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		86F93F284C283C8E81829198 /* SquatPhone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SquatPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		956FEB6355F997F8BA580D9E /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutStore.swift; sourceTree = "<group>"; };
+		A043B9BE12CB5D697E9BBFAC /* WorkoutSensors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutSensors.swift; sourceTree = "<group>"; };
+		B206EC3DC12E6F1F2CEFFE05 /* HomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		BB7AF99D859B17BAB7EDB112 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C661602CCD30DDA112405BCA /* WatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
+		CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SquatCounter.swift; sourceTree = "<group>"; };
+		D831A896AEF84879DFDB8A8A /* Voice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
+		D9AE9E520DD1F02A5EFAE588 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		E9A479B9A7A9830E75A7F68A /* Watch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Watch.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		56FC239A21A4722239A53660 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA12D490457D6252522E25E8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		51B54783E9121927B12659C2 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				956FEB6355F997F8BA580D9E /* Assets.xcassets */,
+				BB7AF99D859B17BAB7EDB112 /* Info.plist */,
+				051CEC9C3001ACE7B9139726 /* PhoneLink.swift */,
+				416074B85D56007E8CE3C448 /* RootView.swift */,
+				3093FF904B4B58D4FA6A3BC6 /* Trainer.swift */,
+				D831A896AEF84879DFDB8A8A /* Voice.swift */,
+				E9A479B9A7A9830E75A7F68A /* Watch.entitlements */,
+				C661602CCD30DDA112405BCA /* WatchApp.swift */,
+				A043B9BE12CB5D697E9BBFAC /* WorkoutSensors.swift */,
+				4B9EAB7A98575CCBB79CB637 /* WorkoutView.swift */,
+			);
+			name = Watch;
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		59E0179BB45F71DEC4E07FFB /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */,
+				7C02B89137612C4A2D6A608B /* Settings.swift */,
+				CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */,
+				597CA2D0AAD9567EF3EC566D /* Workout.swift */,
+				246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */,
+				99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */,
+			);
+			name = Core;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		6D3C9DD4BF26DB54F94D024E /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				769D6EE1D0A85F562E125C35 /* Assets.xcassets */,
+				B206EC3DC12E6F1F2CEFFE05 /* HomeView.swift */,
+				847E3A9B443C38F2DE300613 /* Library.swift */,
+				68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */,
+				D9AE9E520DD1F02A5EFAE588 /* SettingsView.swift */,
+				2E93C06942A42005746AE9D4 /* WorkoutDetailView.swift */,
+			);
+			name = Phone;
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		886FF94D00D21C624E9D9426 = {
+			isa = PBXGroup;
+			children = (
+				C1FE886B4FF2F71733240C07 /* Products */,
+				59E0179BB45F71DEC4E07FFB /* Core */,
+				D4060B12229C16695A390F40 /* UI */,
+				6D3C9DD4BF26DB54F94D024E /* Phone */,
+				51B54783E9121927B12659C2 /* Watch */,
+			);
+			sourceTree = "<group>";
+		};
+		C1FE886B4FF2F71733240C07 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				86F93F284C283C8E81829198 /* SquatPhone.app */,
+				0E6098C285400E37BFBC752A /* SquatWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D4060B12229C16695A390F40 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				588335088416BE43A1B87134 /* Theme.swift */,
+			);
+			name = UI;
+			path = UI;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EED9D274E15CBEEA8354B326 /* SquatWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DE41803FFFAE87537719D5E8 /* Build configuration list for PBXNativeTarget "SquatWatch" */;
+			buildPhases = (
+				3CCE7167299BCD2CF7327F6E /* Sources */,
+				DA12D490457D6252522E25E8 /* Frameworks */,
+				940AC16A1B07AF6E325FB237 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SquatWatch;
+			productName = SquatWatch;
+			productReference = 0E6098C285400E37BFBC752A /* SquatWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F8488D0818E876FAC559F72E /* SquatPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 85525596D2B3EF0992011BCF /* Build configuration list for PBXNativeTarget "SquatPhone" */;
+			buildPhases = (
+				4EDF46C7B76F3CB095E5FDE4 /* Sources */,
+				56FC239A21A4722239A53660 /* Frameworks */,
+				81CA5FEADF60160D47ED422A /* Resources */,
+				52CA46F9B8B198BEF781935D /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0874DF4891D6A4CDF09B3476 /* PBXTargetDependency */,
+			);
+			name = SquatPhone;
+			productName = SquatPhone;
+			productReference = 86F93F284C283C8E81829198 /* SquatPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C33695792ACC72AB8164A206 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 5B7F06067EFD24A01C1D9CF4 /* Build configuration list for PBXProject "BodyweightSquat" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ko,
+				Base,
+			);
+			mainGroup = 886FF94D00D21C624E9D9426;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = C1FE886B4FF2F71733240C07 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F8488D0818E876FAC559F72E /* SquatPhone */,
+				EED9D274E15CBEEA8354B326 /* SquatWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		81CA5FEADF60160D47ED422A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1088D572FA6977078CB3B005 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		940AC16A1B07AF6E325FB237 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				25C564D13B289ADB5C9313AB /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3CCE7167299BCD2CF7327F6E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A88F69AEB5904BB01A7EAD31 /* FakeSquats.swift in Sources */,
+				EC5CB5DCAC37B3794522ED01 /* Settings.swift in Sources */,
+				C8DAF0BC4C530CA0F74F46C2 /* SquatCounter.swift in Sources */,
+				7A1413600B337920CE36A2D0 /* Workout.swift in Sources */,
+				5B4B1A43ACBEBDDAA61DDCF8 /* WorkoutFlow.swift in Sources */,
+				DE1022369C9E3CEBC1641504 /* WorkoutStore.swift in Sources */,
+				F20DEE69F89E0A22E0DFF01A /* Theme.swift in Sources */,
+				96C1C7C217F9E2F2A08EAA94 /* PhoneLink.swift in Sources */,
+				22539201565BBBCDE8554199 /* RootView.swift in Sources */,
+				C91D73172D7AF5F48FEBB3F1 /* Trainer.swift in Sources */,
+				E1FD475D820302684592F0C9 /* Voice.swift in Sources */,
+				5E65429F2D59F226217E355F /* WatchApp.swift in Sources */,
+				5B273BD1E1940A1797D2FCFA /* WorkoutSensors.swift in Sources */,
+				4D4461B86317ABB5ED0B6264 /* WorkoutView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4EDF46C7B76F3CB095E5FDE4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7012BE1DAD5CA3712780182B /* FakeSquats.swift in Sources */,
+				ACF62E4BF0C7C833CA84FDFB /* Settings.swift in Sources */,
+				BCC8637091D711D842031132 /* SquatCounter.swift in Sources */,
+				E5A3910AE842562DED04D91C /* Workout.swift in Sources */,
+				4003515F78166E9C3F9723C3 /* WorkoutFlow.swift in Sources */,
+				ED363DD2E635A108E60C8265 /* WorkoutStore.swift in Sources */,
+				323CE18F43DC8404C649EF77 /* Theme.swift in Sources */,
+				ABC2B44C05C48F596303D582 /* HomeView.swift in Sources */,
+				E95B02D887A084F91ED82F97 /* Library.swift in Sources */,
+				12AEE9D306820EA567FBC2E1 /* PhoneApp.swift in Sources */,
+				16ED874BF07E6E351C9DAF8E /* SettingsView.swift in Sources */,
+				00CD1BD96CF41F233379BC62 /* WorkoutDetailView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0874DF4891D6A4CDF09B3476 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SquatWatch;
+			target = EED9D274E15CBEEA8354B326 /* SquatWatch */;
+			targetProxy = 23691D4FCBC0B371C8B63DF5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		18C57E95904B07FDAF6614F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		1C42A88633AF49F513659A8A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Watch/Watch.entitlements;
+				INFOPLIST_FILE = Watch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		7781CCDC41DCF355EC138FAC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_ID = kr.maenmom.squat.r7k2q;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "맨몸스쿼트";
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		D813C7793CD96E621FBE8062 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D94B6F65078ACB5112292BFA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_ID = kr.maenmom.squat.r7k2q;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "맨몸스쿼트";
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FAD918484B11CFFAF527437E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Watch/Watch.entitlements;
+				INFOPLIST_FILE = Watch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).watchkitapp";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5B7F06067EFD24A01C1D9CF4 /* Build configuration list for PBXProject "BodyweightSquat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D94B6F65078ACB5112292BFA /* Debug */,
+				7781CCDC41DCF355EC138FAC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		85525596D2B3EF0992011BCF /* Build configuration list for PBXNativeTarget "SquatPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D813C7793CD96E621FBE8062 /* Release */,
+				18C57E95904B07FDAF6614F1 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DE41803FFFAE87537719D5E8 /* Build configuration list for PBXNativeTarget "SquatWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAD918484B11CFFAF527437E /* Release */,
+				1C42A88633AF49F513659A8A /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C33695792ACC72AB8164A206 /* Project object */;
+}

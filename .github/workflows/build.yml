@@ -1,0 +1,42 @@
+name: 빌드와 화면 확인
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: 도구 버전
+        run: |
+          xcodebuild -version && swift --version
+          xcrun simctl list runtimes
+      - name: 공용 코드 테스트
+        run: swift test
+      - name: 시뮬레이터용 빌드
+        run: |
+          set -o pipefail
+          for scheme in SquatPhone SquatWatch; do
+            platform=$([ $scheme = SquatPhone ] && echo iOS || echo watchOS)
+            xcodebuild build -project BodyweightSquat.xcodeproj -scheme $scheme -derivedDataPath build \
+              -destination "generic/platform=$platform Simulator" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+          done
+      - name: 실제 기기용 빌드 (서명 없이)
+        run: |
+          xcodebuild build -project BodyweightSquat.xcodeproj -scheme SquatPhone -derivedDataPath build \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
+          ls build/Build/Products/Debug-iphoneos/SquatPhone.app/Watch
+      - name: 화면 찍기
+        run: bash Tools/screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 7
