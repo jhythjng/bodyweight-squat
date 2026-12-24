@@ -185,19 +185,25 @@ extension DeviceSensors: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate 
 /// 시뮬레이터에는 움직임 센서와 심박이 없어서 가짜 값을 흘려보낸다. 실제 워치용 빌드에는 들어가지 않는다.
 final class FakeSensors: WorkoutSensors {
     private var timer: Timer?
+    private var squats = FakeSquats()
+    private var ticks = 0
+    private var rate = 96.0
 
     func start(onMotion: @escaping (Vector, Vector) -> Void,
                onHeart: @escaping (Double) -> Void,
                onEnd: @escaping (String) -> Void,
                completion: @escaping (Result<HeartZones, Error>) -> Void) {
-        var squats = FakeSquats(), ticks = 0, rate = 96.0
-        timer = Timer.scheduledTimer(withTimeInterval: 1 / SquatCounter.hz, repeats: true) { _ in
-            let value = squats.next()
+        squats = FakeSquats()
+        ticks = 0
+        rate = 96
+        timer = Timer.scheduledTimer(withTimeInterval: 1 / SquatCounter.hz, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let value = self.squats.next()
             onMotion(value.acceleration, value.gravity)
-            ticks += 1
-            if ticks % 50 == 0 {
-                rate += (150 - rate) * 0.06
-                onHeart(rate)
+            self.ticks += 1
+            if self.ticks % 50 == 0 {
+                self.rate += (150 - self.rate) * 0.06
+                onHeart(self.rate)
             }
         }
         completion(.success(HeartZones(age: 40)))
