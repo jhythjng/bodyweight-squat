@@ -3,13 +3,14 @@ on:
   push:
     paths-ignore: ['**.md']
   workflow_dispatch:
-concurrency:
-  group: build
-  cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: 도구 버전
@@ -24,7 +25,7 @@ jobs:
           for scheme in SquatPhone SquatWatch; do
             platform=$([ $scheme = SquatPhone ] && echo iOS || echo watchOS)
             xcodebuild build -project BodyweightSquat.xcodeproj -scheme $scheme -derivedDataPath build \
-              -destination "generic/platform=$platform Simulator" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+              -destination "generic/platform=$platform Simulator" ONLY_ACTIVE_ARCH=NO ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO -quiet
           done
       - name: 실제 기기용 빌드 (서명 없이)
         run: |
@@ -36,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.os }}
           path: screens
           if-no-files-found: ignore
           retention-days: 7
