@@ -7,7 +7,7 @@ mkdir -p screens
 device() { xcrun simctl list devices available | grep -E "$1" | tail -1 | grep -oE '[0-9A-F-]{36}'; }
 WATCH=$(device 'Apple Watch Series .*4[56]mm')
 SMALL=$(device 'Apple Watch SE.*40mm')
-PHONE=$(device 'iPhone 1[67] Pro \(')
+PHONE=$(device 'iPhone 1[6-9] Pro \(')
 for id in $WATCH $SMALL $PHONE; do xcrun simctl boot "$id" & done; wait
 for id in $WATCH $SMALL $PHONE; do xcrun simctl bootstatus "$id" >/dev/null & done; wait
 

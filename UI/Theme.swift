@@ -6,6 +6,9 @@ extension Color {
     static let clock = Color(red: 1, green: 0.84, blue: 0.04)
     static let heart = Color(red: 1, green: 0.27, blue: 0.23)
     static let card = Color(red: 0.11, green: 0.11, blue: 0.118)
+    /// 카드 위 그림의 동그라미
+    static let badge = Color(red: 0.08, green: 0.157, blue: 0.227)
+    static let track = Color(red: 0.09, green: 0.208, blue: 0.29)
     static let quiet = Color(red: 0.6, green: 0.6, blue: 0.62)
 
     static let zones = [

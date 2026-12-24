@@ -5,7 +5,7 @@ struct RootView: View {
     @EnvironmentObject private var link: PhoneLink
 
     var body: some View {
-        Group {
+        NavigationStack {
             if let flow = trainer.flow {
                 WorkoutView(flow: flow)
             } else if let result = trainer.result {
@@ -14,6 +14,7 @@ struct RootView: View {
                 StartView()
             }
         }
+        .tint(.white)
         .alert("확인해 주세요", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
@@ -60,7 +61,7 @@ private struct StartView: View {
                             .offset(x: 3)
                     }
                 }
-                .frame(maxWidth: 78, maxHeight: 78)
+                .frame(maxWidth: 75, maxHeight: 75)
             }
             .buttonStyle(.plain)
             .disabled(trainer.isStarting)
@@ -70,6 +71,9 @@ private struct StartView: View {
                 .font(.system(size: 15, weight: .semibold))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .offset(y: -16)
+        .ignoresSafeArea(edges: .bottom)
+        .clockRow { SquatIcon(size: 19) }
         .onChange(of: scenePhase) { link.refresh() }
         #if targetEnvironment(simulator)
         .onAppear {
@@ -92,24 +96,30 @@ private struct SummaryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("운동 완료")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.squat)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(workout.reps)")
-                        .font(.system(size: 60, weight: .semibold))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(tight("\(workout.reps)", -1))
+                        .font(.system(size: 64 * Layout.scale, weight: .semibold))
                     Text("개")
                         .font(.system(size: 20, weight: .semibold))
                 }
-                .frame(height: 56)
+                .frame(height: 60 * Layout.scale)
                 row("시간", Format.time(workout.duration), .clock)
                 row("평균 심박", workout.heartRate.map(String.init) ?? "–", .heart)
                 row("평균 속도", "\(Format.pace(workout.pace))초", .squat)
-                Button("완료") { trainer.closeSummary() }
-                    .padding(.top, 6)
+                Button { trainer.closeSummary() } label: {
+                    WideLabel(text: "완료", color: Color(white: 0.17))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 10)
+            .padding(.top, -8)
+        }
+        .clockRow {
+            Text("운동 완료")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.squat)
         }
     }
 
@@ -120,9 +130,10 @@ private struct SummaryView: View {
                 .foregroundStyle(Color.quiet)
             Spacer()
             Text(value)
-                .font(.system(size: 19, weight: .medium))
+                .font(.system(size: 18, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(color)
         }
+        .frame(height: 25 * Layout.scale)
     }
 }

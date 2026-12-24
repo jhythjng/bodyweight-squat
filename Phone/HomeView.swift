@@ -9,6 +9,19 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("요약")
+                        .font(.largeTitle.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button { path = .settings } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 20))
+                            .frame(width: 44, height: 44)
+                            .background(Color.card, in: Circle())
+                    }
+                    .accessibilityLabel("설정")
+                }
                 TimelineView(.everyMinute) { timeline in
                     TodayCard(reps: library.today(timeline.date), goal: library.settings.dailyGoal)
                 }
@@ -27,12 +40,7 @@ struct HomeView: View {
         }
         .background(Color.black)
         .navigationTitle("요약")
-        .toolbar {
-            Button { path = .settings } label: {
-                Image(systemName: "slider.horizontal.3")
-            }
-            .accessibilityLabel("설정")
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $path) { screen in
             switch screen {
             case .settings: SettingsView()
@@ -82,7 +90,7 @@ private struct TodayCard: View {
             Text("오늘").font(.headline)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(reps)")
-                    .font(.system(size: 72, weight: .semibold))
+                    .font(.system(size: 76, weight: .semibold))
                     .foregroundStyle(Color.squat)
                 Text("/\(goal)개")
                     .font(.system(size: 26, weight: .semibold))
@@ -92,7 +100,7 @@ private struct TodayCard: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             GeometryReader { area in
-                Capsule().fill(Color.squat.opacity(0.22))
+                Capsule().fill(Color.track)
                 Capsule().fill(Color.squat)
                     .frame(width: reps == 0 ? 0 : max(12, area.size.width * min(1, Double(reps) / Double(goal))))
             }
@@ -112,7 +120,7 @@ private struct WorkoutRow: View {
         HStack(spacing: 14) {
             SquatIcon(size: 28)
                 .frame(width: 44, height: 44)
-                .background(Color.squat.opacity(0.16), in: Circle())
+                .background(Color.badge, in: Circle())
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(workout.reps)개")
                     .font(.title2.weight(.semibold))
@@ -155,5 +163,12 @@ enum DayName {
 
     static func hour(_ date: Date) -> String {
         date.formatted(.dateTime.hour().minute().locale(korean))
+    }
+
+    /// 오전과 오후가 같으면 한 번만 쓴다.
+    static func hours(_ start: Date, _ end: Date) -> String {
+        let from = hour(start), to = hour(end)
+        let half = from.prefix { $0 != " " }
+        return from + "–" + (to.hasPrefix(half + " ") ? String(to.dropFirst(half.count + 1)) : to)
     }
 }

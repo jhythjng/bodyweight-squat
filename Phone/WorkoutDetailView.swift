@@ -40,10 +40,10 @@ struct WorkoutDetailView: View {
         HStack(spacing: 14) {
             SquatIcon(size: 38)
                 .frame(width: 60, height: 60)
-                .background(Color.squat.opacity(0.16), in: Circle())
+                .background(Color.badge, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text("맨몸스쿼트").font(.title2.bold())
-                Text("\(DayName.hour(workout.start))–\(DayName.hour(workout.end))")
+                Text(DayName.hours(workout.start, workout.end))
                     .font(.subheadline)
                     .foregroundStyle(Color.quiet)
             }
@@ -119,8 +119,9 @@ private struct HeartCard: View {
 
     var body: some View {
         let rates = workout.hearts.map(\.rate)
+        // 가운데 눈금도 20 단위가 되도록 폭을 40의 배수로 잡는다.
         let low = ((rates.min() ?? 80) / 20).rounded(.down) * 20
-        let high = max(low + 40, ((rates.max() ?? 160) / 20).rounded(.up) * 20)
+        let high = low + max(1, (((rates.max() ?? 160) - low) / 40).rounded(.up)) * 40
         let times = workout.zoneTimes
         let longest = max(times.max() ?? 1, 1)
 

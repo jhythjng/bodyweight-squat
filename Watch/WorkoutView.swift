@@ -4,15 +4,17 @@ import SwiftUI
 struct WorkoutView: View {
     private enum Page { case control, main }
 
+    @EnvironmentObject private var trainer: Trainer
     let flow: WorkoutFlow
     @State private var page = Page.main
 
     var body: some View {
         TabView(selection: $page) {
-            ControlView(isPaused: flow.isPaused, setLabel: setLabel).tag(Page.control)
+            ControlView(isPaused: flow.isPaused).tag(Page.control)
             main.tag(Page.main)
         }
         .tabViewStyle(.page)
+        .clockRow { TopLabel(text: isResting ? "휴식" : setLabel, heartRate: isResting ? trainer.heartRate : nil) }
         .onChange(of: flow.isPaused) { page = flow.isPaused ? .control : .main }
         #if targetEnvironment(simulator)
         .onAppear { if UserDefaults.standard.string(forKey: "page") == "control" { page = .control } }
@@ -29,10 +31,15 @@ struct WorkoutView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .active, .finished:
-            ActiveView(flow: flow, setLabel: setLabel)
+            ActiveView(flow: flow)
         case .resting:
             RestView(flow: flow)
         }
+    }
+
+    private var isResting: Bool {
+        if case .resting = flow.phase { return true }
+        return false
     }
 
     private var setLabel: String { "\(flow.setNumber)/\(flow.settings.sets)세트" }
@@ -50,15 +57,25 @@ private struct Countdown<Content: View>: View {
     }
 }
 
-/// 왼쪽 위 이름표. 오른쪽 위에는 시스템 시계가 있다.
+/// 시계 줄의 이름표. 쉬는 동안에는 심박도 보여 준다.
 private struct TopLabel: View {
     let text: String
+    let heartRate: Int?
 
     var body: some View {
-        HStack(spacing: 4) {
-            SquatIcon(size: 18)
-            Text(text).font(.system(size: 15, weight: .semibold))
+        HStack(spacing: 5) {
+            SquatIcon(size: 19)
+            Text(text)
+            if let heartRate {
+                Text("\(heartRate)").monospacedDigit()
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.heart)
+                    .accessibilityLabel("심박수")
+            }
         }
+        .font(.system(size: 14, weight: .semibold))
+        .fixedSize()
     }
 }
 
@@ -67,13 +84,12 @@ private struct ActiveView: View {
 
     @EnvironmentObject private var trainer: Trainer
     let flow: WorkoutFlow
-    let setLabel: String
     @State private var page = Page.count
 
     var body: some View {
         TabView(selection: $page) {
             count.tag(Page.count)
-            ZoneView(setLabel: setLabel).tag(Page.zone)
+            ZoneView().tag(Page.zone)
         }
         .tabViewStyle(.verticalPage)
         #if targetEnvironment(simulator)
@@ -83,36 +99,37 @@ private struct ActiveView: View {
 
     private var count: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopLabel(text: setLabel)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("\(flow.reps)")
-                    .font(.system(size: 96, weight: .semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(tight("\(flow.reps)", -2))
+                    .font(.system(size: 100 * Layout.scale, weight: .semibold))
                     .monospacedDigit()
-                    .kerning(-3)
                 Text("/\(flow.settings.reps)")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(Color.quiet)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            .frame(height: 95 * Layout.scale)
             .accessibilityElement(children: .combine)
             HStack(spacing: 6) {
                 Text(trainer.heartRate.map(String.init) ?? "–")
-                    .font(.system(size: 32, weight: .medium))
+                    .font(.system(size: 33 * Layout.scale, weight: .medium))
                     .monospacedDigit()
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 18))
+                    .font(.system(size: 18 * Layout.scale))
                     .foregroundStyle(Color.heart)
                     .accessibilityLabel("심박수")
             }
+            .frame(height: 39 * Layout.scale)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(Format.pace(flow.lastPace))
-                    .font(.system(size: 32, weight: .medium))
+                    .font(.system(size: 33 * Layout.scale, weight: .medium))
                     .monospacedDigit()
                 Text("초/개")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.quiet)
             }
+            .frame(height: 39 * Layout.scale)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 8)
@@ -121,22 +138,20 @@ private struct ActiveView: View {
 
 private struct ZoneView: View {
     @EnvironmentObject private var trainer: Trainer
-    let setLabel: String
 
     var body: some View {
         let zone = trainer.heartRate.map { trainer.zones.index(Double($0)) }
         VStack(alignment: .leading, spacing: 6) {
-            TopLabel(text: setLabel)
             HStack(spacing: 8) {
                 Text(trainer.heartRate.map(String.init) ?? "–")
-                    .font(.system(size: 62, weight: .medium))
+                    .font(.system(size: 68 * Layout.scale, weight: .medium))
                     .monospacedDigit()
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 24))
+                    .font(.system(size: 25 * Layout.scale))
                     .foregroundStyle(Color.heart)
                     .accessibilityLabel("심박수")
             }
-            .frame(height: 58)
+            .frame(height: 70 * Layout.scale)
             ZoneBar(zone: zone)
             if let zone {
                 Text(HeartZones.names[zone])
@@ -174,10 +189,10 @@ private struct ZoneBar: View {
                             .fixedSize()
                     }
                 }
-                .frame(maxWidth: i == zone ? .infinity : 24)
+                .frame(maxWidth: i == zone ? .infinity : 24 * Layout.scale)
             }
         }
-        .frame(height: 36)
+        .frame(height: 39 * Layout.scale)
         .accessibilityHidden(true)
     }
 }
@@ -185,18 +200,13 @@ private struct ZoneBar: View {
 private struct ControlView: View {
     @EnvironmentObject private var trainer: Trainer
     let isPaused: Bool
-    let setLabel: String
 
     var body: some View {
-        VStack(alignment: .leading) {
-            TopLabel(text: setLabel)
-            Spacer()
-            HStack(spacing: 10) {
-                button("종료", "xmark", .heart) { trainer.stop() }
-                button(isPaused ? "계속" : "일시정지", isPaused ? "play.fill" : "pause.fill", .clock) { trainer.togglePause() }
-            }
-            Spacer()
+        HStack(spacing: 8) {
+            button("종료", "xmark", .heart) { trainer.stop() }
+            button(isPaused ? "계속" : "일시정지", isPaused ? "play.fill" : "pause.fill", .clock) { trainer.togglePause() }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 8)
     }
 
@@ -205,7 +215,7 @@ private struct ControlView: View {
             VStack(spacing: 6) {
                 Capsule()
                     .fill(color.opacity(0.27))
-                    .frame(height: 58)
+                    .frame(height: 62 * Layout.scale)
                     .overlay {
                         Image(systemName: icon)
                             .font(.system(size: 26, weight: .bold))
@@ -223,17 +233,13 @@ private struct RestView: View {
     let flow: WorkoutFlow
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack {
-                TopLabel(text: "휴식")
-                Spacer()
-            }
+        VStack(spacing: 8 * Layout.scale) {
             Countdown(flow: flow) { seconds in
                 Text(Format.time(seconds.rounded(.up)))
-                    .font(.system(size: 60, weight: .medium))
+                    .font(.system(size: 71 * Layout.scale, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(Color.clock)
-                    .frame(height: 58)
+                    .frame(height: 75 * Layout.scale)
             }
             HStack {
                 step("한 개 빼기", "minus", -1)
@@ -244,9 +250,8 @@ private struct RestView: View {
                 Spacer()
                 step("한 개 더하기", "plus", 1)
             }
-            Button("다음 세트") { trainer.skipRest() }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.action)
+            Button { trainer.skipRest() } label: { WideLabel(text: "다음 세트", color: .action) }
+                .buttonStyle(.plain)
         }
         .padding(.horizontal, 8)
     }

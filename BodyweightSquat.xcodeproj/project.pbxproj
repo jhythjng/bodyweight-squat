@@ -21,6 +21,7 @@
 		5E65429F2D59F226217E355F /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C661602CCD30DDA112405BCA /* WatchApp.swift */; };
 		7012BE1DAD5CA3712780182B /* FakeSquats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */; };
 		7A1413600B337920CE36A2D0 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 597CA2D0AAD9567EF3EC566D /* Workout.swift */; };
+		633B9B669B10376D09752740 /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CB838F195C28D9FEC2A7BD /* Layout.swift */; };
 		96C1C7C217F9E2F2A08EAA94 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051CEC9C3001ACE7B9139726 /* PhoneLink.swift */; };
 		A88F69AEB5904BB01A7EAD31 /* FakeSquats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */; };
 		ABC2B44C05C48F596303D582 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B206EC3DC12E6F1F2CEFFE05 /* HomeView.swift */; };
@@ -63,6 +64,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		73CB838F195C28D9FEC2A7BD /* Layout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Layout.swift; sourceTree = "<group>"; };
 		051CEC9C3001ACE7B9139726 /* PhoneLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
 		0E6098C285400E37BFBC752A /* SquatWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SquatWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutFlow.swift; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 			children = (
 				956FEB6355F997F8BA580D9E /* Assets.xcassets */,
 				BB7AF99D859B17BAB7EDB112 /* Info.plist */,
+				73CB838F195C28D9FEC2A7BD /* Layout.swift */,
 				051CEC9C3001ACE7B9139726 /* PhoneLink.swift */,
 				416074B85D56007E8CE3C448 /* RootView.swift */,
 				3093FF904B4B58D4FA6A3BC6 /* Trainer.swift */,
@@ -283,6 +286,7 @@
 				5B4B1A43ACBEBDDAA61DDCF8 /* WorkoutFlow.swift in Sources */,
 				DE1022369C9E3CEBC1641504 /* WorkoutStore.swift in Sources */,
 				F20DEE69F89E0A22E0DFF01A /* Theme.swift in Sources */,
+				633B9B669B10376D09752740 /* Layout.swift in Sources */,
 				96C1C7C217F9E2F2A08EAA94 /* PhoneLink.swift in Sources */,
 				22539201565BBBCDE8554199 /* RootView.swift in Sources */,
 				C91D73172D7AF5F48FEBB3F1 /* Trainer.swift in Sources */,
