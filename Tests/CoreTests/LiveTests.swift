@@ -62,6 +62,38 @@ final class LiveTests: XCTestCase {
         XCTAssertNil(coach.handle(Command(plan: UUID(), set: 1, action: .stop), watch(3)))
     }
 
+    /// 가벼운 보고가 끼어도 심박이 빠지지 않고, 두 길로 와도 한 번만 받는다.
+    func testBriefReports() throws {
+        var (coach, mirror) = started()
+        _ = coach.tick(watch(3))
+        for i in 0..<20 {
+            coach.heart(120, watch(4 + Double(i)))
+            _ = coach.handle(Command(plan: plan.id, set: 9, action: .adjust(1)), watch(4 + Double(i)))
+            let brief = try pass(coach.snapshot(watch(4 + Double(i)), isBrief: true))
+            XCTAssertTrue(brief.flow.hearts.isEmpty)
+            XCTAssertTrue(mirror.receive(brief, phone(4 + Double(i))))
+            XCTAssertFalse(mirror.receive(brief, phone(4.1 + Double(i))))
+            if i % 5 == 4 { _ = mirror.receive(coach.snapshot(watch(4 + Double(i))), phone(4 + Double(i))) }
+        }
+        XCTAssertEqual(mirror.flow(phone(24))?.hearts.count, 20)
+        let full = try JSONEncoder().encode(coach.snapshot(watch(24))).count, small = try JSONEncoder().encode(coach.snapshot(watch(24), isBrief: true)).count
+        XCTAssertLessThan(small, full)
+    }
+
+    /// 다 일어서기 전후로 세야 늦게 느껴지지 않는다.
+    func testCountsAsSoonAsStanding() {
+        var counter = SquatCounter(), squats = FakeSquats(), late: [Double] = []
+        for i in 0..<1_500 {
+            let value = squats.next()
+            guard counter.add(acceleration: value.acceleration, gravity: value.gravity) else { continue }
+            let time = Double(i) / SquatCounter.hz, top = (time / 2.6).rounded() * 2.6
+            late.append(time - top)
+        }
+        XCTAssertGreaterThan(late.count, 8)
+        print("다 일어선 때부터 세기까지(초):", late.map { ($0 * 100).rounded() / 100 })
+        XCTAssertLessThan(late.max() ?? 9, 0.25)
+    }
+
     func testLostAndBack() {
         var (coach, mirror) = started()
         XCTAssertFalse(mirror.isLost(phone(5)))

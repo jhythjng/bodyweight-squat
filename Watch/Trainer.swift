@@ -70,6 +70,9 @@ final class Trainer: ObservableObject {
             close(keep: true) { [weak self] in self?.open(then: plan) }
             return
         }
+        busy = nil
+        queued = nil
+        lastPassed = .distantPast
         coach = Coach(plan: plan, now: Date())
         report()
     }
@@ -88,7 +91,7 @@ final class Trainer: ObservableObject {
             play(isPaused ? .stop : .start)
         }
         react(event)
-        report()
+        report(isUrgent: true)
         if case .keep(let keep) = command.action, coach?.flow.phase == .finished { close(keep: keep) }
     }
 
@@ -97,7 +100,10 @@ final class Trainer: ObservableObject {
 
     private func tick() {
         let now = Date()
-        react(coach?.tick(now))
+        if let event = coach?.tick(now) {
+            react(event)
+            report(isUrgent: true)
+        }
         if coach == nil, now.timeIntervalSince(opened) > 40 { return close(keep: false) }
         if let deadline, now > deadline { return close(keep: true) }
         if now.timeIntervalSince(lastSent) >= (deadline == nil ? 1 : 3) { report() }
@@ -106,7 +112,7 @@ final class Trainer: ObservableObject {
     private func motion(_ acceleration: Vector, _ gravity: Vector) {
         guard let event = coach?.motion(acceleration, gravity, Date()) else { return }
         react(event)
-        report()
+        report(isUrgent: true)
     }
 
     private func interrupted(_ message: String) {
@@ -130,9 +136,6 @@ final class Trainer: ObservableObject {
     }
 
     private func play(_ haptic: WKHapticType) {
-        // 진동이 막히는 상태였는지 나중에 확인할 수 있게 횟수를 남긴다. 0 앞, 1 멈춤, 2 뒤.
-        let key = "haptics\(WKApplication.shared().applicationState.rawValue)"
-        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
         WKInterfaceDevice.current().play(haptic)
     }
 
@@ -154,13 +157,38 @@ final class Trainer: ObservableObject {
         play(strength.haptic)
     }
 
-    private func report() {
-        guard let snapshot = coach?.snapshot(Date()), let data = try? JSONEncoder().encode(snapshot) else { return }
-        lastSent = Date()
+    /// 개수처럼 급한 소식은 두 길로 함께 보내 먼저 닿는 쪽을 쓴다. 폰은 번호를 보고 한 번만 받는다.
+    /// 운동 세션 길은 앞의 것이 끝나야 다음 것을 보내고, 그사이에는 가장 새 소식만 남겨 밀리지 않게 한다.
+    private func report(isUrgent: Bool = false) {
+        let now = Date()
+        guard let snapshot = coach?.snapshot(now, isBrief: isUrgent), let data = try? JSONEncoder().encode(snapshot) else { return }
+        if !isUrgent { lastSent = now }
+        // 세션 길이 답하지 않은 지 오래면 보통 소식도 다른 길로 보낸다.
+        if isUrgent || now.timeIntervalSince(lastPassed) > 3 { link.send(data) }
+        if let busy, now.timeIntervalSince(busy) < 2 {
+            queued = data
+            return
+        }
+        pass(data)
+    }
+
+    private func pass(_ data: Data) {
+        let start = Date()
+        busy = start
+        queued = nil
         sensors.send(data) { [weak self] isSent in
-            if !isSent { self?.link.send(data) }
+            guard let self else { return }
+            if isSent { self.lastPassed = Date() } else { self.link.send(data) }
+            // 답이 너무 늦어 이미 새로 보냈으면 그쪽에 맡긴다.
+            guard self.busy == start else { return }
+            self.busy = nil
+            if isSent, let next = self.queued { self.pass(next) }
         }
     }
+
+    private var busy: Date?
+    private var queued: Data?
+    private var lastPassed = Date.distantPast
 
     /// 운동이 끝났다. 기록을 먼저 안전하게 두고, 애플 건강에 남길지는 폰의 답을 기다린다.
     private func finish() {

@@ -37,7 +37,14 @@ final class LiveWorkout: ObservableObject {
 
     init(library: Library) {
         self.library = library
-        link.onSnapshot = { [weak self] in self?.receive($0) }
+        link.onSnapshot = { [weak self] in
+            self?.note($0, $1)
+            self?.receive($0)
+        }
+        link.onOpen = { [weak self] in
+            guard let self else { return }
+            for command in self.mirror?.waiting ?? [] { self.deliver(command) }
+        }
         link.onWorkout = { [weak self] in self?.library.receive($0) }
         link.onState = { [weak self] in self?.watch = $0 }
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
@@ -149,6 +156,14 @@ final class LiveWorkout: ObservableObject {
         calories = snapshot.calories ?? calories
         refresh()
     }
+
+    /// 워치가 보낸 때부터 여기 닿기까지 걸린 시간을 최근 것만 남긴다. 느리다고 할 때 꺼내 본다.
+    private func note(_ snapshot: Snapshot, _ path: String) {
+        guard snapshot.flow.hearts.isEmpty else { return }
+        delays = delays.suffix(199) + ["\(snapshot.number) \(path) \(Int(Date().timeIntervalSince(snapshot.sent) * 1000))"]
+    }
+
+    private var delays: [String] = []
 
     private func run() {
         timer?.invalidate()
@@ -274,6 +289,8 @@ final class LiveWorkout: ObservableObject {
     }
 
     private func reset(keeping commands: [Command] = []) {
+        if !delays.isEmpty { UserDefaults.standard.set(delays, forKey: "delays") }
+        delays = []
         hand(commands.filter { if case .start = $0.action { return false } else { return true } })
         sounds.stop()
         mirror = nil

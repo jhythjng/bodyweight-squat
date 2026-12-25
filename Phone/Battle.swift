@@ -101,8 +101,9 @@ final class Battle {
         }
         if strike < 1 {
             let old = strike
-            strike = min(1, strike + dt / 0.72)
-            if old < 0.36, strike >= 0.36 {
+            strike = min(1, strike + dt / 0.62)
+            // 개수와 소리에 맞춰 0.12초 만에 때린다.
+            if old < 0.2, strike >= 0.2 {
                 hurt = 1
                 shake = isStill ? 0 : 5 * power
                 flash = isStill || power < 2 ? 0 : 0.5
@@ -188,19 +189,19 @@ final class Battle {
 
     private func hero(_ pen: Pen, _ theme: Theme, _ t: Double) {
         func ease(_ v: Double) -> Double { let u = unit(v); return u * u * (3 - 2 * u) }
-        let go = isStill ? 0 : strike < 0.36 ? ease(strike / 0.36) : 1 - ease((strike - 0.45) / 0.55)
-        let arc = isStill || strike >= 1 ? 0 : sin(unit(strike / 0.4) * .pi) * 46 + sin(unit((strike - 0.45) / 0.55) * .pi) * 18
+        let go = isStill ? 0 : strike < 0.2 ? ease(strike / 0.2) : 1 - ease((strike - 0.38) / 0.62)
+        let arc = isStill || strike >= 1 ? 0 : sin(unit(strike / 0.3) * .pi) * 40 + sin(unit((strike - 0.38) / 0.62) * .pi) * 18
         // 때리지 않을 때는 앉았다 일어나며 다음 한 개를 이끈다.
         let c = since - 0.8
         let dip = isStill || !isFighting || strike < 1 ? 0 : max(0, ease((c - 0.1) / 0.7) * (1 - ease((c - 1.2) / 0.5)))
-        let swing = strike < 1 && !isStill ? (strike < 0.3 ? -1.5 : -1.5 + 2.7 * ease((strike - 0.3) / 0.14)) : 0
+        let swing = strike < 1 && !isStill ? (strike < 0.12 ? -1.5 : -1.5 + 2.7 * ease((strike - 0.12) / 0.12)) : 0
         let x = heroX + go * 104, size = 128.0
         if level >= 30 { pen.oval(x, -56, 56, 66, Color(0xfff0a0, 0.16 + 0.06 * sin(t * 3))) }
         pen.moved(x, -arc - size * 0.967 + size / 2) {
             Figure.draw($0, theme, squat: dip, arms: 0, size: size, raised: true, level: level, swing: swing, time: t)
         }
-        if strike > 0.28, strike < 0.55, !isStill {
-            let k = (strike - 0.28) / 0.27, color = level >= 20 ? Color(0xff8a2b) : power > 1 ? Color(0xffe066) : .white
+        if strike > 0.13, strike < 0.43, !isStill {
+            let k = (strike - 0.13) / 0.3, color = level >= 20 ? Color(0xff8a2b) : power > 1 ? Color(0xffe066) : .white
             pen.fade(1 - k) { pen in
                 pen.stroke(Pen.shape((foeX - 46, -112)) {
                     $0.addQuadCurve(to: CGPoint(x: foeX - 26, y: -14), control: CGPoint(x: foeX + 44, y: -66))

@@ -7,7 +7,10 @@ import WatchConnectivity
 final class WatchLink: NSObject {
     enum State { case ready, noApp, noWatch }
 
-    var onSnapshot: ((Snapshot) -> Void)?
+    /// 상태와 그것이 온 길.
+    var onSnapshot: ((Snapshot, String) -> Void)?
+    /// 워치로 가는 길이 새로 열렸다.
+    var onOpen: (() -> Void)?
     var onWorkout: ((Result<Workout, Error>) -> Void)?
     var onState: ((State) -> Void)?
 
@@ -21,6 +24,7 @@ final class WatchLink: NSObject {
                 DispatchQueue.main.async {
                     session.delegate = self
                     self?.session = session
+                    self?.onOpen?()
                 }
             }
         }
@@ -46,11 +50,9 @@ final class WatchLink: NSObject {
 
     func send(_ command: Command) {
         guard let data = try? JSONEncoder().encode(command) else { return }
-        guard let session else { return sendMessage(data) }
-        session.sendToRemoteWorkoutSession(data: data) { [weak self] success, _ in
-            guard !success else { return }
-            DispatchQueue.main.async { self?.sendMessage(data) }
-        }
+        // 두 길로 함께 보낸다. 워치는 같은 번호의 명령을 한 번만 따른다.
+        sendMessage(data)
+        session?.sendToRemoteWorkoutSession(data: data) { _, _ in }
     }
 
     private func sendMessage(_ data: Data) {
@@ -59,9 +61,9 @@ final class WatchLink: NSObject {
         WCSession.default.sendMessageData(data, replyHandler: nil)
     }
 
-    private func receive(_ data: Data) {
+    private func receive(_ data: Data, _ path: String) {
         guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
-        DispatchQueue.main.async { self.onSnapshot?(snapshot) }
+        DispatchQueue.main.async { self.onSnapshot?(snapshot, path) }
     }
 
     private func checkState() {
@@ -74,7 +76,7 @@ final class WatchLink: NSObject {
 
 extension WatchLink: HKWorkoutSessionDelegate {
     func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
-        data.forEach(receive)
+        data.forEach { receive($0, "운동 세션") }
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
@@ -101,9 +103,14 @@ extension WatchLink: WCSessionDelegate {
 
     func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable else { return }
+        DispatchQueue.main.async { self.onOpen?() }
+    }
+
     func sessionWatchStateDidChange(_ session: WCSession) { checkState() }
 
-    func session(_ session: WCSession, didReceiveMessageData messageData: Data) { receive(messageData) }
+    func session(_ session: WCSession, didReceiveMessageData messageData: Data) { receive(messageData, "메시지") }
 
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
         // 이 함수가 끝나면 시스템이 파일을 지우므로 여기서 바로 읽는다.

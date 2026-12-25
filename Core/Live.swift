@@ -91,9 +91,12 @@ struct Coach {
 
     mutating func stop(_ now: Date) { flow.stop(now) }
 
-    mutating func snapshot(_ now: Date) -> Snapshot {
+    /// - Parameter isBrief: 개수처럼 바로 알려야 할 때. 심박 기록을 빼서 가볍게 보낸다. 빠진 심박은 다음 보고가 채운다.
+    mutating func snapshot(_ now: Date, isBrief: Bool = false) -> Snapshot {
         number += 1
-        return Snapshot(number: number, sent: now, flow: flow.light, heartRate: heartRate, calories: calories,
+        var light = flow.light
+        if isBrief { light.replaceHearts([]) }
+        return Snapshot(number: number, sent: now, flow: light, heartRate: heartRate, calories: calories,
                         done: done, result: isReceived ? nil : result)
     }
 

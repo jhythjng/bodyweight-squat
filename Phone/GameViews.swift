@@ -256,7 +256,7 @@ private struct Health: View {
         GeometryReader { area in
             Capsule().fill(.black.opacity(0.5))
             Capsule().fill(color).frame(width: area.size.width * part)
-                .animation(.spring(response: 0.4, dampingFraction: 0.8), value: left)
+                .animation(.spring(response: 0.25, dampingFraction: 0.85), value: left)
             Path { path in
                 for i in 1..<max(whole, 2) {
                     let x = area.size.width * Double(i) / Double(max(whole, 1))

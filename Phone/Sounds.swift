@@ -14,14 +14,19 @@ final class Sounds {
     }()
     /// 처음 불러올 때 오래 걸릴 수 있어 뒤에서 불러온다. 그동안은 말하지 않는다.
     private var voice: AVSpeechSynthesisVoice?
-    private lazy var coin = make([(784, 0, 0.13, 0.26), (1174.7, 0.08, 0.6, 0.26)])
-    private lazy var power = make([60, 64, 67, 69, 72, 62, 66, 69, 71, 74, 64, 68, 71, 73, 76, 80, 83, 88].enumerated().map {
+    // 첫 소리가 늦지 않게 미리 만들어 둔다.
+    private var coin, power, win: AVAudioPCMBuffer?
+    private func makeCoin() -> AVAudioPCMBuffer? { make([(784, 0, 0.13, 0.26), (1174.7, 0.08, 0.6, 0.26)]) }
+    private func makePower() -> AVAudioPCMBuffer? { make([60, 64, 67, 69, 72, 62, 66, 69, 71, 74, 64, 68, 71, 73, 76, 80, 83, 88].enumerated().map {
         (440 * pow(2, (Double($1) - 62) / 12), Double($0) * 0.043, $0 == 17 ? 0.42 : 0.11, 0.2)
-    })
-    private lazy var win = make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)])
+    }) }
+    private func makeWin() -> AVAudioPCMBuffer? { make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)]) }
     private var isOn = false
 
     init() {
+        coin = makeCoin()
+        power = makePower()
+        win = makeWin()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -41,6 +46,8 @@ final class Sounds {
         isOn = true
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, options: .mixWithOthers)
+        // 소리 내기를 부른 뒤 스피커까지 가는 시간을 줄인다.
+        try? session.setPreferredIOBufferDuration(0.005)
         try? session.setActive(true)
         guard !engine.isRunning else { return }
         try? engine.start()
