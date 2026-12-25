@@ -24,7 +24,7 @@ final class LiveWorkout: ObservableObject {
 
     private let library: Library
     private let link = WatchLink()
-    private let sounds = Sounds()
+    let sounds = Sounds()
     private var mirror: Mirror?
     private var timer: Timer?
     private var began = Date()
@@ -109,9 +109,16 @@ final class LiveWorkout: ObservableObject {
         say(flow.isPaused ? "계속합니다" : "일시정지")
     }
 
+    func setPaused(_ isPaused: Bool) {
+        guard stage == .running, let flow, flow.isPaused != isPaused else { return }
+        send(.setPaused(isPaused))
+    }
+
     func adjust(_ change: Int) { send(.adjust(change)) }
 
     func skipRest() { send(.skipRest) }
+
+    func extendRest(_ seconds: Double) { send(.extendRest(seconds)) }
 
     func stop() {
         send(.stop)
@@ -234,7 +241,7 @@ final class LiveWorkout: ObservableObject {
     }
 
     private func chime(_ reps: Int, after old: Int) {
-        guard reps > old, settings.chimes else { return }
+        guard reps > old, settings.chimes, !isQuiet else { return }
         // 연결이 돌아와 여러 개가 한꺼번에 늘어도 한 번만 울린다.
         sounds.rep(reps / 10 > old / 10 ? 10 : reps)
     }
@@ -266,7 +273,8 @@ final class LiveWorkout: ObservableObject {
         stage = .done
         send(.received)
         say(Game.stage(flow.plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
-        sounds.stop()
+        // 스키 게임은 마지막 점프가 남아 있다. 완료 화면을 떠날 때 끈다.
+        if !isQuiet { sounds.stop() }
         // 스쿼트가 아닌 움직임을 기록한 것이라 센 것이 있어도 운동으로 남기지 않는다.
         if flow.plan.recording == .other {
             skip()
@@ -289,7 +297,10 @@ final class LiveWorkout: ObservableObject {
         link.send(command)
     }
 
-    private func say(_ text: String) { if settings.speaks { sounds.say(text) } }
+    private func say(_ text: String) { if settings.speaks, !isQuiet { sounds.say(text) } }
+
+    /// 스키 게임은 화면이 보이는 동안 제 소리를 낸다.
+    private var isQuiet: Bool { Ski.isSki(plan) && UIApplication.shared.applicationState == .active }
 
     private func fail(_ message: String) {
         problem = message

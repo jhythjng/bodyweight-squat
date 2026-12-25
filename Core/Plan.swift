@@ -19,6 +19,8 @@ struct Plan: Codable, Equatable {
     var title: String
     var goals: [Goal]
     var rest = 0.0
+    /// 세트마다 휴식이 다를 때. 첫 칸이 첫 세트 뒤의 휴식이다.
+    var rests: [Double]?
     var age = 40
     var theme = "sky"
     var step: Step?
@@ -27,6 +29,12 @@ struct Plan: Codable, Equatable {
 
     static func recording(_ kind: Recording.Kind, _ settings: Settings) -> Plan {
         Plan(title: kind.name, goals: [.free], age: settings.age, theme: settings.theme, recording: kind)
+    }
+
+    /// `set`번째 세트를 끝낸 뒤 쉬는 시간. 1부터.
+    func rest(after set: Int) -> Double {
+        guard let rests, rests.indices.contains(set - 1) else { return rest }
+        return rests[set - 1]
     }
 
     var isFree: Bool { goals == [.free] }

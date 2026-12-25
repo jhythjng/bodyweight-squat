@@ -58,6 +58,11 @@
 		09881B7072ADFB11AB2223F9 /* Themes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C345E27CCF69A650B7E613B4 /* Themes.swift */; };
 		004B7AEBD7A14349ED527BF9 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8AF195CB242C3A7678636C9 /* WatchLink.swift */; };
 		41C1557EB065DC4A3385E019 /* WorkoutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D223987D8965D7F0D8C518 /* WorkoutViews.swift */; };
+		5C1A00000000000000000005 /* Ski.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000001 /* Ski.swift */; };
+		5C1A00000000000000000006 /* Ski.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000001 /* Ski.swift */; };
+		5C1A00000000000000000007 /* SkiGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000002 /* SkiGame.swift */; };
+		5C1A00000000000000000008 /* SkiCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000003 /* SkiCard.swift */; };
+		5C1A00000000000000000009 /* Ski in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000004 /* Ski */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,6 +134,10 @@
 		63D223987D8965D7F0D8C518 /* WorkoutViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutViews.swift; sourceTree = "<group>"; };
 		B8CF71AC3D4B19F656721F28 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A28CCE5EF5F7874D5644F2F6 /* Phone.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Phone.entitlements; sourceTree = "<group>"; };
+		5C1A00000000000000000001 /* Ski.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Ski.swift; sourceTree = "<group>"; };
+		5C1A00000000000000000002 /* SkiGame.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkiGame.swift; sourceTree = "<group>"; };
+		5C1A00000000000000000003 /* SkiCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkiCard.swift; sourceTree = "<group>"; };
+		5C1A00000000000000000004 /* Ski */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Ski; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -180,6 +189,7 @@
 				597CA2D0AAD9567EF3EC566D /* Workout.swift */,
 				246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */,
 				99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */,
+				5C1A00000000000000000001 /* Ski.swift */,
 			);
 			name = Core;
 			path = Core;
@@ -209,6 +219,9 @@
 				847E3A9B443C38F2DE300613 /* Library.swift */,
 				68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */,
 				2E93C06942A42005746AE9D4 /* WorkoutDetailView.swift */,
+				5C1A00000000000000000002 /* SkiGame.swift */,
+				5C1A00000000000000000003 /* SkiCard.swift */,
+				5C1A00000000000000000004 /* Ski */,
 			);
 			name = Phone;
 			path = Phone;
@@ -318,6 +331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1088D572FA6977078CB3B005 /* Assets.xcassets in Resources */,
+				5C1A00000000000000000009 /* Ski in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -352,6 +366,7 @@
 				96C1C7C217F9E2F2A08EAA94 /* PhoneLink.swift in Sources */,
 				22539201565BBBCDE8554199 /* RootView.swift in Sources */,
 				C91D73172D7AF5F48FEBB3F1 /* Trainer.swift in Sources */,
+				5C1A00000000000000000006 /* Ski.swift in Sources */,
 				5E65429F2D59F226217E355F /* WatchApp.swift in Sources */,
 				5B273BD1E1940A1797D2FCFA /* WorkoutSensors.swift in Sources */,
 			);
@@ -374,6 +389,9 @@
 				7C6A336481A56525C5C5E39D /* RecordViews.swift in Sources */,
 				D1F976F6432D0D7692E46E32 /* Pen.swift in Sources */,
 				C112BB2B14C4416CEC37E4A0 /* MenuViews.swift in Sources */,
+				5C1A00000000000000000005 /* Ski.swift in Sources */,
+				5C1A00000000000000000007 /* SkiGame.swift in Sources */,
+				5C1A00000000000000000008 /* SkiCard.swift in Sources */,
 				2B1E7985F97C4B4FEFED6377 /* Look.swift in Sources */,
 				F9D45951E376E71A7CE635B0 /* LiveWorkout.swift in Sources */,
 				13579A4F8EC97F194CD43539 /* Figure.swift in Sources */,

@@ -22,13 +22,22 @@ final class Sounds {
     }) }
     private func makeWin() -> AVAudioPCMBuffer? { make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)]) }
     private var isOn = false
+    /// 스키 게임이 만들어 건네준 소리. 겹쳐 나도록 돌아가며 쓴다.
+    private var learned: [String: AVAudioPCMBuffer] = [:]
+    private let others = (0..<5).map { _ in AVAudioPlayerNode() }
+    private let wind = AVAudioPlayerNode()
+    private var turn = 0
 
     init() {
         coin = makeCoin()
         power = makePower()
         win = makeWin()
         engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
+        for node in [player, wind] + others {
+            if node !== player { engine.attach(node) }
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+        }
+        wind.volume = 0
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let voice = AVSpeechSynthesisVoice(language: "ko-KR")
             DispatchQueue.main.async { self?.voice = voice }
@@ -60,13 +69,59 @@ final class Sounds {
         // 마지막 소리가 끝난 뒤에 끈다.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, !self.isOn else { return }
-            self.player.stop()
+            for node in [self.player, self.wind] + self.others { node.stop() }
             self.engine.stop()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
     func rep(_ number: Int) { play(number % 10 == 0 ? power : coin) }
+
+    // MARK: 스키 게임
+
+    /// - Parameter data: 44.1kHz 한 채널, 16비트 소리.
+    func learn(_ key: String, _ data: Data) {
+        let count = data.count / 2
+        guard count > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+              let out = buffer.floatChannelData?[0] else { return }
+        buffer.frameLength = AVAudioFrameCount(count)
+        data.withUnsafeBytes { bytes in
+            for i in 0..<count { out[i] = Float(Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))) / 32_767 }
+        }
+        learned[key] = key == "wind" ? looped(buffer) : buffer
+    }
+
+    /// 끝과 처음을 겹쳐 이어지는 자리에서 튀지 않게 한다.
+    private func looped(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer {
+        let fade = 13_230, count = Int(buffer.frameLength) - fade
+        guard count > fade, let wave = buffer.floatChannelData?[0] else { return buffer }
+        for i in 0..<fade {
+            let part = Float(i) / Float(fade)
+            wave[i] = wave[i] * part.squareRoot() + wave[count + i] * (1 - part).squareRoot()
+        }
+        buffer.frameLength = AVAudioFrameCount(count)
+        return buffer
+    }
+
+    func play(_ key: String, volume: Double) {
+        guard let sound = learned[key] else { return }
+        if !engine.isRunning { start() }
+        guard engine.isRunning else { return }
+        turn = (turn + 1) % others.count
+        let node = others[turn]
+        node.volume = Float(volume)
+        node.scheduleBuffer(sound, at: nil, options: .interrupts)
+        node.play()
+    }
+
+    /// 바람의 세기. 0부터 1까지.
+    func blow(_ level: Double) {
+        guard isOn, engine.isRunning, let sound = learned["wind"] else { return }
+        wind.volume = Float(max(0, min(1, level)))
+        guard level > 0, !wind.isPlaying else { return }
+        wind.scheduleBuffer(sound, at: nil, options: [.loops, .interrupts])
+        wind.play()
+    }
 
     /// 게임에서 상대를 쓰러뜨렸을 때.
     func victory() { play(win) }
@@ -78,11 +133,12 @@ final class Sounds {
         if !player.isPlaying { player.play() }
     }
 
-    func say(_ text: String) {
+    func say(_ text: String, rate: Float = 1) {
         guard let voice else { return }
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let words = AVSpeechUtterance(string: text)
         words.voice = voice
+        words.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate)
         synthesizer.speak(words)
     }
 

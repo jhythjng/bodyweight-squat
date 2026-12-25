@@ -1,0 +1,223 @@
+import Combine
+import SwiftUI
+import WebKit
+
+/// 스키 게임 화면(Phone/Ski)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
+/// 화면 파일은 모두 앱 안에 있어 인터넷 없이 돈다.
+final class SkiGame: NSObject, ObservableObject {
+    /// 화면이 할 일을 다 했다. 완료 화면으로 넘어가도 된다.
+    @Published private(set) var isOver = false
+    @Published private(set) var web: WKWebView?
+    var onClose: () -> Void = {}
+
+    private let live: LiveWorkout
+    private let library: Library
+    private var isLoaded = false
+    private var timer: Timer?
+    private var watching: Set<AnyCancellable> = []
+    private var ended: Date?
+    /// 저절로 늘린 휴식. 한 번 쉴 때 두 번까지만 늘린다.
+    private var extra = (set: 0, times: 0)
+
+    init(live: LiveWorkout, library: Library) {
+        self.live = live
+        self.library = library
+        super.init()
+        live.$flow.map { _ in }.merge(with: live.$stage.map { _ in }, live.$heartRate.map { _ in }, live.$isLost.map { _ in })
+            // 값이 바뀌기 직전에 알려 오므로 한 박자 뒤에 읽는다.
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.push() }
+            .store(in: &watching)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.push() }
+            .store(in: &watching)
+    }
+
+    func open() {
+        guard web == nil else { return }
+        let settings = WKWebViewConfiguration()
+        settings.websiteDataStore = .nonPersistent()
+        settings.userContentController.add(Messages(self), name: "ski")
+        let web = WKWebView(frame: UIScreen.main.bounds, configuration: settings)
+        web.navigationDelegate = self
+        web.isOpaque = false
+        web.backgroundColor = UIColor(red: 0.04, green: 0.07, blue: 0.19, alpha: 1)
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        #if DEBUG
+        web.isInspectable = true
+        #endif
+        self.web = web
+        load()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    func close() {
+        guard let web else { return }
+        timer?.invalidate()
+        timer = nil
+        web.configuration.userContentController.removeAllScriptMessageHandlers()
+        web.stopLoading()
+        self.web = nil
+        isLoaded = false
+        if live.stage == .none { live.sounds.stop() }
+    }
+
+    private func load() {
+        isLoaded = false
+        guard let folder = Bundle.main.url(forResource: "Ski", withExtension: nil) else { return }
+        web?.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
+    }
+
+    // MARK: 화면으로
+
+    private func tick() {
+        guard Ski.isSki(live.plan), live.stage != .none else { return }
+        if live.stage == .done {
+            // 화면이 끝났다고 알리지 못해도 기록은 저장할 수 있어야 한다.
+            let since = ended ?? Date()
+            ended = since
+            if live.result?.isComplete != true || Date().timeIntervalSince(since) > 28 { isOver = true }
+            return
+        }
+        stretchRest()
+        if live.flow.map({ $0.isResting || !$0.isActive }) == true { push() }
+    }
+
+    /// 쉬는 시간이 끝나 가는데 심박이 아직 높으면 15초 더 쉰다.
+    private func stretchRest() {
+        guard let flow = live.flow, flow.isResting, !flow.isPaused, !live.isLost, let rate = live.heartRate, let start = live.restStart else { return }
+        if extra.set != flow.setNumber { extra = (flow.setNumber, 0) }
+        guard extra.times < 2, flow.remaining(live.now) < 3, rate > calm(start) else { return }
+        extra.times += 1
+        live.extendRest(15)
+    }
+
+    private func calm(_ start: Int) -> Int { Ski.calm(from: start, zones: HeartZones(age: library.settings.age)) }
+
+    private struct State: Encodable {
+        var phase: String
+        var set = 1, rep = 0
+        var left = 0.0
+        var hr = 0, hr0 = 0, calm = 0
+        var paused = false, lost = false, complete = false
+        var why = 0, course = 0, level = 0
+    }
+
+    private var state: State {
+        guard live.stage != .none, let index = live.plan?.step?.index, Ski.isSki(live.plan) else { return State(phase: "none") }
+        var state = State(phase: "connect")
+        state.course = index / Ski.levels
+        state.level = index % Ski.levels
+        guard live.stage != .connecting, let flow = live.flow else { return state }
+        switch flow.phase {
+        case .ready: state.phase = "ready"
+        case .active: state.phase = "ride"
+        case .resting: state.phase = "rest"
+        case .finished: state.phase = "done"
+        }
+        state.set = flow.setNumber
+        state.rep = flow.reps
+        state.left = flow.remaining(live.now)
+        state.hr = live.heartRate ?? 0
+        state.hr0 = live.restStart ?? 0
+        state.calm = live.restStart.map(calm) ?? 0
+        state.paused = flow.isPaused
+        state.lost = live.isLost
+        state.complete = flow.isComplete
+        state.why = extra.set == flow.setNumber && extra.times > 0 ? 1 : 0
+        return state
+    }
+
+    private func push() {
+        guard UIApplication.shared.applicationState != .background else { return }
+        call("sync", state)
+    }
+
+    private func call<Value: Encodable>(_ name: String, _ value: Value) {
+        guard isLoaded, let web, let data = try? JSONEncoder().encode(value) else { return }
+        web.evaluateJavaScript("ski.\(name)(\(String(decoding: data, as: UTF8.self)))")
+    }
+
+    // MARK: 화면에서
+
+    private struct Prefs: Codable {
+        var wind = 1, rep = "mel"
+        var theme = 0, hero = 0, course = 0, level = 1
+        var zones: [Double]?
+    }
+
+    private struct Message: Decodable {
+        var ready, over, close, cancel, skip, stop, pause: Bool?
+        var start: Ski.Course?
+        var prefs: Prefs?
+        var more: Double?
+        var fix: Int?
+        var sound, data, play, say: String?
+        var volume, wind: Double?
+    }
+
+    fileprivate func receive(_ body: Any) {
+        guard web != nil, JSONSerialization.isValidJSONObject(body), let data = try? JSONSerialization.data(withJSONObject: body),
+              let message = try? JSONDecoder().decode(Message.self, from: data) else { return }
+        if message.ready == true {
+            isLoaded = true
+            var prefs = UserDefaults.standard.data(forKey: "ski").flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) } ?? Prefs()
+            prefs.zones = HeartZones(age: library.settings.age).starts
+            call("prefs", prefs)
+            push()
+        }
+        if let prefs = message.prefs { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: "ski") }
+        if let course = message.start, course.isValid {
+            isOver = false
+            ended = nil
+            extra = (0, 0)
+            live.start(course.plan(library.settings))
+        }
+        if let key = message.sound, let text = message.data, let sound = Data(base64Encoded: text) { live.sounds.learn(key, sound) }
+        if let key = message.play { live.sounds.play(key, volume: message.volume ?? 1) }
+        if let words = message.say { live.sounds.say(words, rate: 1.15) }
+        if let wind = message.wind { live.sounds.blow(wind) }
+        if let isPaused = message.pause { live.setPaused(isPaused) }
+        if let change = message.fix, abs(change) == 1 { live.adjust(change) }
+        if message.more != nil { live.extendRest(15) }
+        if message.skip == true { live.skipRest() }
+        if message.stop == true { live.stop() }
+        if message.cancel == true { live.cancel() }
+        if message.over == true, live.stage == .done { isOver = true }
+        if message.close == true { onClose() }
+    }
+
+    /// 화면이 이 물건을 붙들고 있지 않게 사이에 둔다.
+    private final class Messages: NSObject, WKScriptMessageHandler {
+        weak var game: SkiGame?
+        init(_ game: SkiGame) { self.game = game }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            game?.receive(message.body)
+        }
+    }
+}
+
+extension SkiGame: WKNavigationDelegate {
+    /// 앱 안의 화면 말고는 아무 데도 열지 않는다.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
+    }
+
+    /// 메모리가 모자라 화면이 꺼지면 다시 연다. 하던 개수는 앱이 알고 있다.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
+}
+
+struct SkiView: UIViewRepresentable {
+    @ObservedObject var game: SkiGame
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        guard let web = game.web, web.superview !== view else { return }
+        web.frame = view.bounds
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(web)
+    }
+}

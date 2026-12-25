@@ -24,6 +24,8 @@ struct Records: Equatable {
     let level: Level
     /// 깬 스테이지마다 가장 많이 받은 별.
     let stars: [Int: Int]
+    /// 끝까지 내려온 산.
+    let mountains: Set<Int>
 
     init(_ workouts: [Workout], now: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
@@ -56,6 +58,7 @@ struct Records: Equatable {
             stars[stage.id] = max(stars[stage.id] ?? 0, Game.stars(workout).filter { $0 }.count)
         }
         self.stars = stars
+        mountains = Set(workouts.filter(\.passes).compactMap { Ski.mountain($0.plan) })
     }
 
     var today: Int { daily.last ?? 0 }

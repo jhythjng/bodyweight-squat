@@ -17,9 +17,9 @@ struct HomeView: View {
             }
             let hero = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: px(14))) : AnyLayout(HStackLayout(spacing: px(20)))
             hero {
-                ProgressRing(part: Double(records.today) / Double(settings.dailyGoal), size: 140) {
+                ProgressRing(part: Double(records.today) / Double(settings.dailyGoal), size: 112) {
                     VStack(spacing: 0) {
-                        Text("\(records.today)").text(52, .semibold).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                        Text("\(records.today)").text(42, .semibold).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
                         Text("/\(settings.dailyGoal)개").text(14).foregroundStyle(theme.quiet)
                     }
                     .padding(px(10))
@@ -30,9 +30,10 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, px(4))
+            SkiCard(page: $page, height: 104)
             next
             Button { page = .stats } label: {
-                VStack(spacing: px(13)) {
+                VStack(spacing: px(10)) {
                     HStack {
                         Text("최근 18주").text(16, .bold)
                         Spacer()
@@ -53,7 +54,7 @@ struct HomeView: View {
                     ForEach(earned.suffix(4)) { Badge(medal: $0, size: 42) }
                 }
                 .frame(minHeight: px(42))
-                .card()
+                .card(18, 11)
             }
             .buttonStyle(Springy())
             Spacer(minLength: 0)
@@ -78,9 +79,8 @@ struct HomeView: View {
         return HStack {
             Button { page = .days(program.id) } label: {
                 VStack(alignment: .leading, spacing: px(2)) {
-                    Text("이어서 할 프로그램").text(14).foregroundStyle(theme.quiet)
-                    Text(program.name).text(20, .bold)
-                    Text(program.days.indices.contains(index) ? "\(index + 1)단계 · \(program.days[index].label)" : "모두 완료했습니다")
+                    Text(program.name).text(18, .bold)
+                    Text(program.days.indices.contains(index) ? "이어서 할 \(index + 1)단계 · \(program.days[index].label)" : "모두 완료했습니다")
                         .text(14).foregroundStyle(theme.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,7 +99,7 @@ struct HomeView: View {
             }
             .buttonStyle(Springy())
         }
-        .card()
+        .card(18, 11)
     }
 }
 
@@ -116,7 +116,8 @@ private struct HeatMap: View {
                         let reps = daily[week * 7 + day]
                         RoundedRectangle(cornerRadius: px(3.5))
                             .fill(reps == 0 ? .white.opacity(0.08) : theme.accent.opacity(reps < 25 ? 0.38 : reps < 40 ? 0.68 : 1))
-                            .aspectRatio(1, contentMode: .fit)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: px(7.5))
                     }
                 }
             }

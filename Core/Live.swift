@@ -7,6 +7,8 @@ struct Command: Codable, Equatable, Identifiable {
         case setPaused(Bool)
         case adjust(Int)
         case skipRest
+        /// 쉬는 시간을 이만큼(초) 늘린다.
+        case extendRest(Double)
         case stop
         /// 끝난 운동을 잘 받았다.
         case received
@@ -44,6 +46,7 @@ extension WorkoutFlow {
         case .setPaused(false): resume(now)
         case .adjust(let change) where command.set == setNumber: return adjust(change, now)
         case .skipRest where command.set == setNumber: return skipRest(now)
+        case .extendRest(let seconds) where command.set == setNumber: extendRest(seconds)
         case .stop:
             guard phase != .finished else { return nil }
             stop(now)

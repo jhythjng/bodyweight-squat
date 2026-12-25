@@ -11,7 +11,7 @@ struct GameView: View {
 
     var body: some View {
         let records = library.records, stage = Game.stages[chosen], isOpen = records.isOpen(chosen)
-        VStack(spacing: px(12)) {
+        VStack(spacing: px(10)) {
             HStack {
                 Text("게임").text(32, .bold).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -19,6 +19,7 @@ struct GameView: View {
                     .text(16, .bold).monospacedDigit().foregroundStyle(theme.accent)
                     .accessibilityLabel("모은 별 \(records.stars.values.reduce(0, +))개, 모두 \(Game.stages.count * 3)개")
             }
+            SkiCard(page: $page, height: 76)
             hero(records.level)
             map(records)
             detail(stage, records, isOpen)
@@ -42,10 +43,12 @@ struct GameView: View {
     private func hero(_ level: Level) -> some View {
         Button { page = .level } label: {
             HStack(spacing: px(12)) {
-                HeroPicture(theme: theme, level: level.number).frame(width: px(92), height: px(104))
+                HeroPicture(theme: theme, level: level.number).frame(width: px(58), height: px(62))
                 VStack(alignment: .leading, spacing: px(5)) {
-                    Text(level.title).text(14).foregroundStyle(theme.quiet)
-                    Text("레벨 \(level.number)").text(26, .bold).monospacedDigit()
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("레벨 \(level.number)").text(20, .bold).monospacedDigit()
+                        Text(level.title).text(14).foregroundStyle(theme.quiet)
+                    }
                     LevelBar(part: level.part)
                     Text(level.next.map { "레벨 \($0.level)이 되면 \($0.name)" } ?? "모든 장비를 모았습니다").text(14).foregroundStyle(theme.quiet)
                 }
@@ -127,7 +130,7 @@ struct GameView: View {
                 ForEach(stage.monsters.indices, id: \.self) { i in
                     let monster = stage.monsters[i]
                     VStack(spacing: 0) {
-                        MonsterPicture(monster: monster, world: stage.world.id).frame(height: px(82))
+                        MonsterPicture(monster: monster, world: stage.world.id).frame(height: px(60))
                             .brightness(isOpen ? 0 : -0.5).saturation(isOpen ? 1 : 0)
                         Text(monster.name).text(13).foregroundStyle(theme.quiet)
                         Text("체력 \(monster.reps)").text(16, .bold).monospacedDigit()

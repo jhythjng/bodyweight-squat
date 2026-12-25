@@ -4,11 +4,14 @@ import SwiftUI
 struct PhoneApp: App {
     @StateObject private var library: Library
     @StateObject private var live: LiveWorkout
+    @StateObject private var ski: SkiGame
 
     init() {
         let library = Library()
         _library = StateObject(wrappedValue: library)
-        _live = StateObject(wrappedValue: LiveWorkout(library: library))
+        let live = LiveWorkout(library: library)
+        _live = StateObject(wrappedValue: live)
+        _ski = StateObject(wrappedValue: SkiGame(live: live, library: library))
     }
 
     var body: some Scene {
@@ -16,6 +19,7 @@ struct PhoneApp: App {
             Themed { RootView() }
                 .environmentObject(library)
                 .environmentObject(live)
+                .environmentObject(ski)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
@@ -39,7 +43,7 @@ private struct Themed<Content: View>: View {
 }
 
 enum Page: Hashable {
-    case home, squat, game, programs, settings
+    case home, squat, game, programs, settings, ski
     case stats, level, medals, days(String), tuning
 
     /// 아래 탭 가운데 어디에 속하는지.
@@ -48,6 +52,7 @@ enum Page: Hashable {
         case .stats, .level, .medals: return .home
         case .days: return .programs
         case .tuning: return .settings
+        case .ski: return .game
         default: return self
         }
     }
@@ -59,6 +64,7 @@ enum Page: Hashable {
 struct RootView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
+    @EnvironmentObject private var ski: SkiGame
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -67,30 +73,34 @@ struct RootView: View {
     @State private var battle = Battle()
     @State private var celebration = CGPoint.zero
     @State private var isAsking = false
+    /// 스키 게임을 열기 전 화면.
+    @State private var cameFrom = Page.home
 
     var body: some View {
         ZStack {
-            if isBattle {
+            if isSki {
+                SkiView(game: ski).ignoresSafeArea()
+            } else if isBattle {
                 BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             } else {
                 Backdrop(theme: theme, kind: backdrop, climb: climb, isPaused: isLive && live.flow?.isPaused == true).ignoresSafeArea()
             }
-            VStack(spacing: 0) {
+            if !isSki { VStack(spacing: 0) {
                 content
                     .padding(.horizontal, px(20))
                     .padding(.top, px(12))
                     .padding(.bottom, px(12))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if live.stage == .none { TabBar(page: $page) }
-            }
-            if isLive, !isBattle {
+            } }
+            if isLive, !isBattle, !isSki {
                 Climber(theme: theme, climb: climb, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             }
-            if live.stage == .done, celebration != .zero {
+            if live.stage == .done, !isSki, celebration != .zero {
                 Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
             }
             if live.undo != nil { undoBar }
-            if isAsking, live.stage == .running { EndSheet(isShown: $isAsking) }
+            if isAsking, live.stage == .running, !isSki { EndSheet(isShown: $isAsking) }
         }
         .foregroundStyle(.white)
         .background(theme.base.ignoresSafeArea())
@@ -103,8 +113,11 @@ struct RootView: View {
         .onChange(of: live.stage) { old, new in
             UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
             isAsking = false
-            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : $0.program == Ski.program ? .home : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
+        .onChange(of: isSki, initial: true) { if isSki { ski.open() } else { ski.close() } }
+        .onAppear { ski.onClose = { page = cameFrom } }
+        .onChange(of: page) { old, new in if new == .ski { cameFrom = old } }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
@@ -113,6 +126,11 @@ struct RootView: View {
         #if targetEnvironment(simulator)
         .onAppear(perform: openForCheck)
         #endif
+    }
+
+    /// 스키 게임이 화면을 모두 쓰는 때. 산을 고를 때부터 마지막 점프가 끝날 때까지다.
+    private var isSki: Bool {
+        live.stage == .none ? page == .ski : Ski.isSki(live.plan) && !(live.stage == .done && ski.isOver)
     }
 
     private var isLive: Bool { live.stage == .running && live.flow?.isActive == true }
@@ -172,6 +190,7 @@ struct RootView: View {
 
     @ViewBuilder private var menu: some View {
         switch page {
+        case .ski: EmptyView()
         case .home: HomeView(page: $page)
         case .squat: SquatView()
         case .game: GameView(page: $page)
@@ -225,6 +244,7 @@ struct RootView: View {
         case "settings": page = .settings
         case "stats": page = .stats
         case "tuning": page = .tuning
+        case "ski": page = .ski
         case "level": page = .level
         case "medals": page = .medals
         case "days": page = .days("five")

@@ -263,7 +263,7 @@ struct DoneView: View {
 
     var body: some View {
         if let workout = live.result {
-            let isGame = Game.stage(workout.plan) != nil
+            let isGame = Game.stage(workout.plan) != nil, isSki = Ski.isSki(workout.plan)
             let chosen = min(selected ?? workout.sets.count - 1, workout.sets.count - 1), unit = workout.plan?.unit ?? "세트"
             VStack(spacing: px(12)) {
                 Color.clear.frame(height: px(172))
@@ -272,8 +272,8 @@ struct DoneView: View {
                         Color.clear.preference(key: CelebrationKey.self, value: CGPoint(x: frame.midX, y: frame.midY))
                     })
                 VStack(spacing: px(2)) {
-                    Text(isGame ? workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" : "잘하셨습니다").lineLimit(1).minimumScaleFactor(0.7).text(32, .bold).accessibilityAddTraits(.isHeader)
-                    Text(workout.title + (isGame ? "" : workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : gained(workout)))
+                    Text(isGame ? workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" : isSki ? workout.passes ? "\(workout.title) 완주!" : "오늘은 여기까지!" : "잘하셨습니다").lineLimit(1).minimumScaleFactor(0.7).text(32, .bold).accessibilityAddTraits(.isHeader)
+                    Text((isSki ? "\(grouped(workout.reps * 10))m 내려왔습니다" : workout.title) + (isGame ? "" : !isSki && workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : gained(workout)))
                         .text(14).foregroundStyle(theme.quiet)
                 }
                 HStack {

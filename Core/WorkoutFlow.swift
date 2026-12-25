@@ -162,6 +162,12 @@ struct WorkoutFlow: Codable, Equatable {
         return beginSet(now)
     }
 
+    /// 쉬는 시간을 늘린다.
+    mutating func extendRest(_ seconds: Double) {
+        guard case .resting(let until) = phase else { return }
+        phase = .resting(until: until.addingTimeInterval(seconds))
+    }
+
     mutating func stop(_ now: Date) {
         guard phase != .finished else { return }
         if isPaused { resume(now) }
@@ -199,7 +205,7 @@ struct WorkoutFlow: Codable, Equatable {
             finish(now)
             return .workoutFinished
         }
-        phase = .resting(until: now.addingTimeInterval(plan.rest))
+        phase = .resting(until: now.addingTimeInterval(plan.rest(after: sets.count)))
         return .setFinished
     }
 
