@@ -9,6 +9,7 @@ final class WatchLink: NSObject {
 
     /// 상태와 그것이 온 길.
     var onSnapshot: ((Snapshot, String) -> Void)?
+    var onMotion: ((Result<Void, Error>) -> Void)?
     /// 워치로 가는 길이 새로 열렸다.
     var onOpen: (() -> Void)?
     var onWorkout: ((Result<Workout, Error>) -> Void)?
@@ -66,6 +67,15 @@ final class WatchLink: NSObject {
         DispatchQueue.main.async { self.onSnapshot?(snapshot, path) }
     }
 
+    static let motions = URL.applicationSupportDirectory.appendingPathComponent("motions")
+
+    private static func keep(_ file: URL) throws {
+        try FileManager.default.createDirectory(at: motions, withIntermediateDirectories: true)
+        let target = motions.appendingPathComponent(file.lastPathComponent)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(at: file, to: target)
+    }
+
     private func checkState() {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
@@ -114,6 +124,10 @@ extension WatchLink: WCSessionDelegate {
 
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
         // 이 함수가 끝나면 시스템이 파일을 지우므로 여기서 바로 읽는다.
+        if file.fileURL.pathExtension == "motion" {
+            let result = Result { try Self.keep(file.fileURL) }
+            return DispatchQueue.main.async { self.onMotion?(result) }
+        }
         let result = Result { try WorkoutStore.read(file.fileURL) }
         DispatchQueue.main.async { self.onWorkout?(result) }
     }

@@ -74,6 +74,7 @@ final class Trainer: ObservableObject {
         queued = nil
         lastPassed = .distantPast
         coach = Coach(plan: plan, now: Date())
+        recording = plan.recording.map { Recording(kind: $0, start: Date()) }
         report()
     }
 
@@ -110,7 +111,9 @@ final class Trainer: ObservableObject {
     }
 
     private func motion(_ acceleration: Vector, _ gravity: Vector) {
+        recording?.add(acceleration, gravity)
         guard let event = coach?.motion(acceleration, gravity, Date()) else { return }
+        recording?.markCount()
         react(event)
         report(isUrgent: true)
     }
@@ -125,7 +128,9 @@ final class Trainer: ObservableObject {
 
     private func react(_ event: WorkoutFlow.Event?) {
         switch event {
-        case .setStarted: play(.start)
+        case .setStarted:
+            recording?.markBegin()
+            play(.start)
         case .counted: play(strength.haptic)
         case .setFinished: play(.success)
         case .workoutFinished:
@@ -186,6 +191,7 @@ final class Trainer: ObservableObject {
         }
     }
 
+    private var recording: Recording?
     private var busy: Date?
     private var queued: Data?
     private var lastPassed = Date.distantPast
@@ -193,6 +199,8 @@ final class Trainer: ObservableObject {
     /// 운동이 끝났다. 기록을 먼저 안전하게 두고, 애플 건강에 남길지는 폰의 답을 기다린다.
     private func finish() {
         guard deadline == nil else { return }
+        if let recording { link.save(recording) }
+        recording = nil
         guard let workout = coach?.result else {
             report()
             return close(keep: false)

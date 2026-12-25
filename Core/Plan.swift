@@ -22,6 +22,12 @@ struct Plan: Codable, Equatable {
     var age = 40
     var theme = "sky"
     var step: Step?
+    /// 있으면 손목 움직임을 기록한다.
+    var recording: Recording.Kind?
+
+    static func recording(_ kind: Recording.Kind, _ settings: Settings) -> Plan {
+        Plan(title: kind.name, goals: [.free], age: settings.age, theme: settings.theme, recording: kind)
+    }
 
     var isFree: Bool { goals == [.free] }
     var isTimed: Bool { if case .time = goals.first { return true } else { return false } }

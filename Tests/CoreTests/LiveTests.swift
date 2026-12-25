@@ -184,3 +184,34 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(Records([], now: now).level.number, 1)
     }
 }
+
+final class RecordingTests: XCTestCase {
+    /// 기록을 다시 돌리면 워치가 센 것과 같아야 분석을 믿을 수 있다.
+    func testReplayMatches() throws {
+        var recording = Recording(kind: .normal, start: Date(timeIntervalSince1970: 0)), squats = FakeSquats(), counter = SquatCounter()
+        recording.markBegin()
+        for _ in 0..<1_400 {
+            let value = squats.next()
+            recording.add(value.acceleration, value.gravity)
+            if counter.add(acceleration: value.acceleration, gravity: value.gravity) { recording.markCount() }
+        }
+        let read = try PropertyListDecoder().decode(Recording.self, from: recording.file)
+        XCTAssertEqual(read, recording)
+        XCTAssertEqual(read.count, 1_400)
+        let numbers = read.samples.withUnsafeBytes { bytes in
+            (0..<read.count * 6).map { Double(Float(bitPattern: UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self)))) }
+        }
+        var again = SquatCounter(), counts: [Int] = []
+        for i in 0..<read.count {
+            let v = numbers[i * 6..<i * 6 + 6].map { $0 }
+            if again.add(acceleration: Vector(x: v[0], y: v[1], z: v[2]), gravity: Vector(x: v[3], y: v[4], z: v[5])) { counts.append(i) }
+        }
+        XCTAssertGreaterThan(counts.count, 8)
+        XCTAssertEqual(counts, read.counts)
+    }
+
+    func testOldPlansAreRead() throws {
+        let data = try JSONEncoder().encode(Plan(title: "", goals: [.free]))
+        XCTAssertNil(try JSONDecoder().decode(Plan.self, from: data).recording)
+    }
+}

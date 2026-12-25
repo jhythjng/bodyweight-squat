@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		68E268A123A96C713D78CDB1 /* Recording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 315B4C9A7B72D7DA88AEDD10 /* Recording.swift */; };
+		1353119DB78AF409FB14FC71 /* Recording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 315B4C9A7B72D7DA88AEDD10 /* Recording.swift */; };
 		CA849FB3C9D01C3200EFF233 /* GameViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5D2F026E2AE65CE80E8711 /* GameViews.swift */; };
 		F0AD9BBAC30BC3C7694526E7 /* Battle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B449996A0F33825DF4BCED1 /* Battle.swift */; };
 		E805F125DD2CD5DBB0782BC3 /* Monsters.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8C504981A7678633850C68 /* Monsters.swift */; };
@@ -108,6 +110,7 @@
 		991B2463528EA1F52DC2155E /* Plan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		7F2FAD2638652B27F40F069C /* Live.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Live.swift; sourceTree = "<group>"; };
 		F711D6CF7D8C41FA5B25F0D0 /* Records.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
+		315B4C9A7B72D7DA88AEDD10 /* Recording.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Recording.swift; sourceTree = "<group>"; };
 		320B918B7D5980EB9A4B2F04 /* Game.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
 		7CFFAE12D0042E70597E9E14 /* Climb.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Climb.swift; sourceTree = "<group>"; };
 		EE5D2F026E2AE65CE80E8711 /* GameViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameViews.swift; sourceTree = "<group>"; };
@@ -167,6 +170,7 @@
 			isa = PBXGroup;
 			children = (
 				F711D6CF7D8C41FA5B25F0D0 /* Records.swift */,
+				315B4C9A7B72D7DA88AEDD10 /* Recording.swift */,
 				320B918B7D5980EB9A4B2F04 /* Game.swift */,
 				7F2FAD2638652B27F40F069C /* Live.swift */,
 				991B2463528EA1F52DC2155E /* Plan.swift */,
@@ -332,6 +336,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				68E268A123A96C713D78CDB1 /* Recording.swift in Sources */,
 				0905F3CBCEAA5F3DB52E8BB7 /* Game.swift in Sources */,
 				3D286D39B08ED5F49C68FD40 /* Records.swift in Sources */,
 				7E1AD7BD327B0C7296E7ACE8 /* Live.swift in Sources */,
@@ -356,6 +361,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1353119DB78AF409FB14FC71 /* Recording.swift in Sources */,
 				CA849FB3C9D01C3200EFF233 /* GameViews.swift in Sources */,
 				F0AD9BBAC30BC3C7694526E7 /* Battle.swift in Sources */,
 				E805F125DD2CD5DBB0782BC3 /* Monsters.swift in Sources */,

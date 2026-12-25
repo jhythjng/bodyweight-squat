@@ -318,9 +318,10 @@ struct DaysView: View {
 struct SettingsView: View {
     @EnvironmentObject private var library: Library
     @Environment(\.theme) private var theme
+    @Binding var page: Page
 
     var body: some View {
-        VStack(alignment: .leading, spacing: px(13)) {
+        VStack(alignment: .leading, spacing: px(11)) {
             Text("설정").text(32, .bold).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: px(10)) {
                 Text("테마").text(16, .bold)
@@ -349,13 +350,22 @@ struct SettingsView: View {
                 toggle("운동 중 화면 켜 두기", $library.settings.staysAwake)
             }
             .card(18, 4)
-            Text("워치는 한 개마다 진동합니다. 세기는 워치 앱에서 고릅니다.").text(14).foregroundStyle(theme.quiet)
+            Button { page = .tuning } label: {
+                HStack {
+                    Text("스쿼트 인식 맞추기").text(16)
+                    Spacer()
+                    Image(systemName: "chevron.right").text(14, .semibold).foregroundStyle(theme.quiet)
+                }
+                .frame(minHeight: px(46))
+                .card(18, 2)
+            }
+            .buttonStyle(Springy())
             Spacer(minLength: 0)
         }
     }
 
     private func toggle(_ title: String, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) { Text(title).text(16) }.tint(theme.accent).frame(minHeight: px(54))
+        Toggle(isOn: value) { Text(title).text(16) }.tint(theme.accent).frame(minHeight: px(47))
     }
 
     private func preview(_ choice: Theme) -> some View {
@@ -369,11 +379,46 @@ struct SettingsView: View {
                 choice.back(pen, choice.preview, 2.4, 3)
                 if choice.floats { choice.bubble(pen, 265, 378, 1, hop: 1) } else { choice.step(pen, 262, 352, 100, 1, 0.3, 1) }
             }
-            .frame(height: px(84))
+            .frame(height: px(70))
             .clipShape(shape)
             .overlay(shape.stroke(isOn ? theme.accent : .white.opacity(0.18), lineWidth: isOn ? 3 : 1).padding(isOn ? -4 : 0))
             Text(choice.name).text(13, .semibold).foregroundStyle(isOn ? .white : theme.quiet).lineLimit(1).minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// 손목 움직임을 기록해 세는 규칙을 맞춘다.
+struct TuningView: View {
+    @EnvironmentObject private var library: Library
+    @EnvironmentObject private var live: LiveWorkout
+    @Environment(\.theme) private var theme
+    let back: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: px(12)) {
+            BackTitle(title: "스쿼트 인식 맞추기", back: back)
+            Text("하나씩 눌러 정확히 그 개수만큼 하고, 1초쯤 가만히 선 뒤 정지를 누르세요. 화면 숫자가 틀려도 고치지 말고 끝까지 하세요.")
+                .text(15).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
+            ForEach(Recording.Kind.allCases, id: \.self) { kind in
+                let count = live.motions[kind] ?? 0
+                Button { live.start(.recording(kind, library.settings)) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: px(2)) {
+                            Text(kind.name).text(18, .bold)
+                            Text(kind.how).text(14).foregroundStyle(theme.quiet).multilineTextAlignment(.leading)
+                        }
+                        Spacer()
+                        Text(count == 0 ? "시작" : "\(count)번 기록 ✓").text(15, .bold).foregroundStyle(theme.accent).fixedSize()
+                    }
+                    .frame(minHeight: px(54))
+                    .card(18, 9)
+                }
+                .buttonStyle(Springy())
+            }
+            Text("움직임 기록은 워치에서 이 아이폰으로만 옮기고, 인터넷으로 보내지 않습니다.").text(14).foregroundStyle(theme.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 }

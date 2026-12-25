@@ -40,13 +40,14 @@ private struct Themed<Content: View>: View {
 
 enum Page: Hashable {
     case home, squat, game, programs, settings
-    case stats, level, medals, days(String)
+    case stats, level, medals, days(String), tuning
 
     /// 아래 탭 가운데 어디에 속하는지.
     var tab: Page {
         switch self {
         case .stats, .level, .medals: return .home
         case .days: return .programs
+        case .tuning: return .settings
         default: return self
         }
     }
@@ -102,7 +103,7 @@ struct RootView: View {
         .onChange(of: live.stage) { old, new in
             UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
             isAsking = false
-            if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
@@ -175,7 +176,8 @@ struct RootView: View {
         case .squat: SquatView()
         case .game: GameView(page: $page)
         case .programs: ProgramsView(page: $page)
-        case .settings: SettingsView()
+        case .settings: SettingsView(page: $page)
+        case .tuning: TuningView { page = .settings }
         case .stats: StatsView { page = .home }
         case .level: LevelView { page = .home }
         case .medals: MedalsView { page = .home }
@@ -222,6 +224,7 @@ struct RootView: View {
         case "programs": page = .programs
         case "settings": page = .settings
         case "stats": page = .stats
+        case "tuning": page = .tuning
         case "level": page = .level
         case "medals": page = .medals
         case "days": page = .days("five")

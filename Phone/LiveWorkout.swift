@@ -46,6 +46,11 @@ final class LiveWorkout: ObservableObject {
             for command in self.mirror?.waiting ?? [] { self.deliver(command) }
         }
         link.onWorkout = { [weak self] in self?.library.receive($0) }
+        link.onMotion = { [weak self] result in
+            if case .failure(let error) = result { self?.problem = "움직임 기록을 받지 못했습니다. \(error.localizedDescription)" }
+            self?.countMotions()
+        }
+        countMotions()
         link.onState = { [weak self] in self?.watch = $0 }
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -55,6 +60,15 @@ final class LiveWorkout: ObservableObject {
     }
 
     var settings: Settings { library.settings }
+
+    /// 종류마다 받은 움직임 기록의 수.
+    @Published private(set) var motions: [Recording.Kind: Int] = [:]
+
+    private func countMotions() {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: WatchLink.motions.path)) ?? []
+        motions = Dictionary(grouping: names.compactMap { name in Recording.Kind.allCases.first { name.hasPrefix($0.rawValue + "-") } }) { $0 }
+            .mapValues(\.count)
+    }
 
     /// 지금 시각을 워치 시계로 바꾼 값. `flow`에 묻는 시각은 모두 이것이다.
     var now: Date { mirror?.watchTime(Date()) ?? Date() }
@@ -253,6 +267,11 @@ final class LiveWorkout: ObservableObject {
         send(.received)
         say(Game.stage(flow.plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
         sounds.stop()
+        // 스쿼트가 아닌 움직임을 기록한 것이라 센 것이 있어도 운동으로 남기지 않는다.
+        if flow.plan.recording == .other {
+            skip()
+            settle()
+        }
     }
 
     // MARK: 내부

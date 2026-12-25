@@ -37,11 +37,25 @@ final class PhoneLink: NSObject, ObservableObject {
         sendFiles()
     }
 
+    func save(_ recording: Recording) {
+        do {
+            try FileManager.default.createDirectory(at: Self.motions, withIntermediateDirectories: true)
+            let name = "\(recording.kind.rawValue)-\(Int(recording.start.timeIntervalSince1970)).motion"
+            try recording.file.write(to: Self.motions.appendingPathComponent(name), options: .atomic)
+        } catch {
+            problem = "움직임을 기록하지 못했습니다. \(error.localizedDescription)"
+        }
+        sendFiles()
+    }
+
+    private static let motions = URL.applicationSupportDirectory.appendingPathComponent("motions")
+
     func sendFiles() {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
+        let motions = (try? FileManager.default.contentsOfDirectory(at: Self.motions, includingPropertiesForKeys: nil)) ?? []
         let sending = Set(session.outstandingFileTransfers.map { $0.file.fileURL.lastPathComponent })
-        for file in waiting?.files ?? [] where !sending.contains(file.lastPathComponent) {
+        for file in (waiting?.files ?? []) + motions where !sending.contains(file.lastPathComponent) {
             session.transferFile(file, metadata: nil)
         }
     }
@@ -62,7 +76,12 @@ extension PhoneLink: WCSessionDelegate {
         let name = fileTransfer.file.fileURL.deletingPathExtension().lastPathComponent
         DispatchQueue.main.async {
             // 실패한 운동은 남겨 두고 다음에 앱을 열거나 저장할 때 다시 보낸다.
-            guard error == nil, let id = UUID(uuidString: name) else { return }
+            guard error == nil else { return }
+            if fileTransfer.file.fileURL.pathExtension == "motion" {
+                try? FileManager.default.removeItem(at: Self.motions.appendingPathComponent(name + ".motion"))
+                return
+            }
+            guard let id = UUID(uuidString: name) else { return }
             try? self.waiting?.delete(id)
         }
     }
