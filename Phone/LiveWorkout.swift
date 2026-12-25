@@ -115,7 +115,7 @@ final class LiveWorkout: ObservableObject {
             self.discarding = nil
         }
         discarding = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (UIAccessibility.isVoiceOverRunning ? 30 : 12), execute: work)
         undoMirror = mirror
         leave()
     }

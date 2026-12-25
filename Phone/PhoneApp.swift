@@ -13,13 +13,24 @@ struct PhoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Themed { RootView() }
                 .environmentObject(library)
                 .environmentObject(live)
-                .environment(\.theme, Theme.of(library.settings.theme))
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
+    }
+}
+
+/// 고른 테마를 손쉬운 사용 설정에 맞춰 화면 전체에 건넨다.
+private struct Themed<Content: View>: View {
+    @EnvironmentObject private var library: Library
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content().environment(\.theme, Theme.of(library.settings.theme).adapted(strong: contrast == .increased, solid: isSolid))
     }
 }
 
@@ -35,6 +46,9 @@ enum Page: Hashable {
         default: return self
         }
     }
+
+    /// 뒤로 갈 곳. 탭의 첫 화면이면 없다.
+    var parent: Page? { tab == self ? nil : tab }
 }
 
 struct RootView: View {
@@ -79,7 +93,7 @@ struct RootView: View {
             isAsking = false
             if old == .done, new == .none { page = live.plan?.step.map { .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
-        .alert("확인해 주세요", isPresented: hasProblem) {
+        .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
             Text(live.problem ?? library.problem ?? "")
@@ -110,19 +124,31 @@ struct RootView: View {
             if let flow = live.flow {
                 switch flow.phase {
                 case .ready: ReadyView()
-                case .active: LiveView(climb: climb, isAsking: $isAsking)
-                case .resting: RestView(isAsking: $isAsking)
+                case .active: LiveView(climb: climb, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                case .resting: RestView(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .finished: ProgressView().tint(.white)
                 }
             }
-        case .done: DoneView()
+        case .done: OnePage { DoneView() }.sensoryFeedback(.success, trigger: live.stage == .done, condition: { $1 })
         case .none:
-            menu
+            OnePage { menu }
+                .contentShape(Rectangle())
+                .simultaneousGesture(swipeBack)
+                .accessibilityAction(.escape) { goBack() }
                 .id(page)
                 .transition(isStill ? .opacity : .asymmetric(insertion: .offset(y: 22).combined(with: .opacity), removal: .identity))
                 .animation(.spring(response: 0.42, dampingFraction: 0.72), value: page)
         }
     }
+
+    /// 왼쪽 가장자리에서 밀면 뒤로 간다.
+    private var swipeBack: some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { drag in
+            if drag.startLocation.x < 32, drag.translation.width > 70, abs(drag.translation.height) < 80 { goBack() }
+        }
+    }
+
+    private func goBack() { if let parent = page.parent { page = parent } }
 
     @ViewBuilder private var menu: some View {
         switch page {
@@ -150,7 +176,7 @@ struct RootView: View {
         .foregroundStyle(.black)
         .padding(.leading, px(18))
         .padding(.trailing, px(8))
-        .frame(height: px(54))
+        .frame(minHeight: px(54))
         .background(Color(white: 0.96), in: RoundedRectangle(cornerRadius: px(20)))
         .padding(.horizontal, px(20))
         .frame(maxHeight: .infinity, alignment: .top)
@@ -217,20 +243,41 @@ struct CelebrationKey: PreferenceKey {
     }
 }
 
+/// 떠 있는 막대. 새 iOS에서는 시스템의 유리 재질을 쓴다.
+private struct FloatingBar: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+    let color: Color
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), !isSolid {
+            content.glassEffect(.regular.tint(color.opacity(0.8)), in: Capsule())
+        } else {
+            content.background(color, in: Capsule())
+        }
+        #else
+        content.background(color, in: Capsule())
+        #endif
+    }
+}
+
 private struct TabBar: View {
     @Environment(\.theme) private var theme
     @Binding var page: Page
 
     var body: some View {
         HStack(spacing: 0) {
-            item(.home, "홈") { Image(systemName: "house").text(20, .medium) }
+            item(.home, "홈") { Image(systemName: page.tab == .home ? "house.fill" : "house").text(20, .medium) }
             item(.squat, "스쿼트") { SquatIcon(size: px(25), color: page.tab == .squat ? theme.accent : theme.quiet) }
-            item(.programs, "프로그램") { Image(systemName: "flag").text(20, .medium) }
-            item(.settings, "설정") { Image(systemName: "slider.horizontal.3").text(20, .medium) }
+            item(.programs, "프로그램") { Image(systemName: page.tab == .programs ? "flag.fill" : "flag").text(20, .medium) }
+            item(.settings, "설정") { Image(systemName: page.tab == .settings ? "gearshape.fill" : "gearshape").text(20, .medium) }
         }
         .padding(.horizontal, px(6))
         .padding(.vertical, px(3))
-        .background(theme.tab, in: Capsule())
+        .modifier(FloatingBar(color: theme.tab))
+        // 탭 이름은 글자를 키워도 자리를 지키고, 내용이 커진다.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .ticks(page.tab)
         .padding(.horizontal, px(14))
         .padding(.bottom, px(4))
     }

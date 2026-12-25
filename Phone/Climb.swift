@@ -88,8 +88,8 @@ final class Climb {
         let ground = floor + camera * Self.height
         if ground < 830 { theme.ground(pen, ground) }
         if !theme.floats {
-            let low = max(1, Int(camera.rounded(.down)) - 3), high = Int(camera.rounded(.down)) + 4
-            for n in stride(from: high, through: low, by: -1) {
+            let first = max(1, Int(camera.rounded(.down)) - 3), last = Int(camera.rounded(.down)) + 4
+            for n in stride(from: last, through: first, by: -1) {
                 let up = Double(n) - camera, y = floor - up * Self.height
                 let amount = unit((3.4 - up) / 1.6) * unit((floor + 120 - y) / 60)
                 guard amount > 0 else { continue }
@@ -98,11 +98,15 @@ final class Climb {
             }
         }
         // 글자가 잘 읽히도록 위와 아래를 살짝 어둡게 한다.
-        pen.fill(Path(CGRect(x: 0, y: floor + 34, width: 352, height: 800)), Pen.fall([
-            (0, theme.base.opacity(0)), (0.45, theme.base.opacity(0.61)), (1, theme.base.opacity(0.85)),
-        ], floor + 34, 780))
-        pen.fill(Path(CGRect(x: 0, y: 0, width: 352, height: 170)),
-                 Pen.fall([(0, theme.base.opacity(0.5)), (1, theme.base.opacity(0))], 0, 170))
+        // 시간과 자유 운동은 글자가 풍경 위에 바로 놓이므로 더 넓게 어둡게 한다.
+        let isBare = !isWide
+        let low = isBare ? floor - 6 : floor + 34, high = isBare ? 400.0 : 170.0
+        pen.fill(Path(CGRect(x: 0, y: low, width: 352, height: 800)), Pen.fall([
+            (0, theme.base.opacity(0)), (isBare ? 0.16 : 0.45, theme.base.opacity(0.62)), (1, theme.base.opacity(0.85)),
+        ], low, 780))
+        pen.fill(Path(CGRect(x: 0, y: 0, width: 352, height: high)), Pen.fall([
+            (0, theme.base.opacity(0.5)), (isBare ? 0.8 : 0.5, theme.base.opacity(isBare ? 0.5 : 0.25)), (1, theme.base.opacity(0)),
+        ], 0, high))
     }
 
     /// 앞쪽 사람. 원형 그래프보다 앞에 그린다.

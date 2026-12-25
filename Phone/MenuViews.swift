@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
@@ -14,7 +15,8 @@ struct HomeView: View {
                     .text(14).foregroundStyle(theme.quiet)
                 Text("오늘").text(32, .bold).accessibilityAddTraits(.isHeader)
             }
-            HStack(spacing: px(20)) {
+            let hero = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: px(14))) : AnyLayout(HStackLayout(spacing: px(20)))
+            hero {
                 ProgressRing(part: Double(records.today) / Double(settings.dailyGoal), size: 140) {
                     VStack(spacing: 0) {
                         Text("\(records.today)").text(52, .semibold).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
@@ -89,9 +91,10 @@ struct HomeView: View {
             } label: {
                 Text(program.days.indices.contains(index) ? "시작" : "보기")
                     .text(16, .bold)
+                    .fixedSize()
                     .foregroundStyle(theme.onAccent)
                     .padding(.horizontal, px(18))
-                    .frame(height: px(44))
+                    .frame(minHeight: max(44, px(44)))
                     .background(theme.accent, in: Capsule())
             }
             .buttonStyle(Springy())
@@ -236,13 +239,14 @@ struct ProgramsView: View {
                     Text("\(done)/\(program.days.count)").text(12, .bold).monospacedDigit()
                 }
             }
-            .frame(height: px(82))
+            .frame(minHeight: px(82))
         }
         .buttonStyle(Springy())
     }
 }
 
 struct DaysView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
@@ -258,7 +262,7 @@ struct DaysView: View {
                 Spacer()
                 if done > 0 {
                     Button("1단계부터 다시") { isResetting = true }
-                        .text(14, .semibold).foregroundStyle(theme.quiet).frame(height: px(40))
+                        .text(14, .semibold).foregroundStyle(theme.quiet).frame(minHeight: 44)
                 }
             }
             VStack(alignment: .leading, spacing: px(4)) {
@@ -268,7 +272,7 @@ struct DaysView: View {
                     .text(14).foregroundStyle(theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: px(8)), count: 3), spacing: px(8)) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: px(8)), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: px(8)) {
                 ForEach(program.days.indices, id: \.self) { i in
                     let day = program.days[i]
                     if i == done { Button { start(program, i) } label: { cell(day, i, done) }.buttonStyle(Springy()) } else { cell(day, i, done) }
@@ -296,7 +300,7 @@ struct DaysView: View {
     private func cell(_ day: Program.Day, _ i: Int, _ done: Int) -> some View {
         let isNow = i == done, isDone = i < done
         return VStack(spacing: px(1)) {
-            Text(day.label).text(15, .bold).foregroundStyle(isNow ? theme.onAccent : isDone ? theme.accent : .white)
+            Text(isDone ? "\(day.label) ✓" : day.label).text(15, .bold).foregroundStyle(isNow ? theme.onAccent : isDone ? theme.accent : .white)
             Text(day.goals.first.map { if case .time = $0, day.rest > 0 { return true } else { return false } } == true
                  ? "휴식 \(Format.length(day.rest))" : "\(i + 1)단계")
                 .text(13).foregroundStyle(isNow ? theme.onAccent : theme.quiet)
@@ -304,7 +308,7 @@ struct DaysView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
-        .frame(height: px(62))
+        .frame(minHeight: px(62))
         .background(isNow ? theme.accent : isDone ? theme.accent.opacity(0.24) : theme.card, in: RoundedRectangle(cornerRadius: px(18)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(i + 1)단계 \(day.label)\(isDone ? ", 끝냄" : "")")
@@ -351,7 +355,7 @@ struct SettingsView: View {
     }
 
     private func toggle(_ title: String, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) { Text(title).text(16) }.tint(theme.accent).frame(height: px(54))
+        Toggle(isOn: value) { Text(title).text(16) }.tint(theme.accent).frame(minHeight: px(54))
     }
 
     private func preview(_ choice: Theme) -> some View {
@@ -368,7 +372,7 @@ struct SettingsView: View {
             .frame(height: px(84))
             .clipShape(shape)
             .overlay(shape.stroke(isOn ? theme.accent : .white.opacity(0.18), lineWidth: isOn ? 3 : 1).padding(isOn ? -4 : 0))
-            Text(choice.name).text(13, .semibold).foregroundStyle(isOn ? .white : theme.quiet).lineLimit(1)
+            Text(choice.name).text(13, .semibold).foregroundStyle(isOn ? .white : theme.quiet).lineLimit(1).minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity)
     }

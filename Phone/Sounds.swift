@@ -6,8 +6,14 @@ final class Sounds {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    private let synthesizer = AVSpeechSynthesizer()
-    private let voice = AVSpeechSynthesisVoice(language: "ko-KR")
+    private lazy var synthesizer = {
+        let result = AVSpeechSynthesizer()
+        // 안내 말은 시스템 소리로 내보내 음악을 잠깐 줄이고, 효과음과 섞이게 한다.
+        result.usesApplicationAudioSession = false
+        return result
+    }()
+    /// 처음 불러올 때 오래 걸릴 수 있어 뒤에서 불러온다. 그동안은 말하지 않는다.
+    private var voice: AVSpeechSynthesisVoice?
     private lazy var coin = make([(784, 0, 0.13, 0.26), (1174.7, 0.08, 0.6, 0.26)])
     private lazy var power = make([60, 64, 67, 69, 72, 62, 66, 69, 71, 74, 64, 68, 71, 73, 76, 80, 83, 88].enumerated().map {
         (440 * pow(2, (Double($1) - 62) / 12), Double($0) * 0.043, $0 == 17 ? 0.42 : 0.11, 0.2)
@@ -17,8 +23,10 @@ final class Sounds {
     init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        // 안내 말은 시스템 소리로 내보내 음악을 잠깐 줄이고, 효과음과 섞이게 한다.
-        synthesizer.usesApplicationAudioSession = false
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let voice = AVSpeechSynthesisVoice(language: "ko-KR")
+            DispatchQueue.main.async { self?.voice = voice }
+        }
         for name in [Notification.Name.AVAudioEngineConfigurationChange, AVAudioSession.interruptionNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self, self.isOn else { return }
@@ -58,6 +66,7 @@ final class Sounds {
     }
 
     func say(_ text: String) {
+        guard let voice else { return }
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let words = AVSpeechUtterance(string: text)
         words.voice = voice

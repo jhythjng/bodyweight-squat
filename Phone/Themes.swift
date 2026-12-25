@@ -49,6 +49,20 @@ struct Theme: Identifiable, Equatable {
         return Color(red: part(16), green: part(8), blue: part(0))
     }
 
+    /// 손쉬운 사용에서 대비 증가나 투명도 줄이기를 켰을 때의 색.
+    func adapted(strong: Bool, solid: Bool) -> Theme {
+        var theme = self
+        if strong { theme.quiet = .white }
+        if strong || solid {
+            theme.card = Color(cardHex)
+            theme.tab = Color(tabHex)
+        }
+        return theme
+    }
+
+    private var cardHex: UInt32 { ["water": 0x05303f, "wood": 0x0f2a1f, "city": 0x1a1140][id] ?? 0x10234a }
+    private var tabHex: UInt32 { ["water": 0x08394a, "wood": 0x143526, "city": 0x22174f][id] ?? 0x132850 }
+
     static let all = [
         Theme(id: "sky", name: "하늘", onAccent: Color(0x241500), card: Color(0x10234a, 0.91), control: Color(0x1f3a6e),
               base: Color(0x081228), quiet: Color(0xa9b8d6), tab: Color(0x132850, 0.95), shirt: Color(0xff7f32),

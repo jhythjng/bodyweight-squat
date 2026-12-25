@@ -101,6 +101,8 @@ private struct SetsLive: View {
             .minimumScaleFactor(0.5)
             .padding(px(30))
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
         .frame(width: px(size), height: px(size))
     }
 
@@ -256,6 +258,7 @@ struct DoneView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var selected: Int?
     @State private var shown = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let workout = live.result {
@@ -290,13 +293,10 @@ struct DoneView: View {
                 }
                 .card(14, 10)
                 Spacer(minLength: 0)
-                GeometryReader { area in
-                    HStack(spacing: px(12)) {
-                        WideButton("뒤로가기", .plain) { live.skip() }.frame(width: (area.size.width - px(12)) / 2.6)
-                        WideButton("저장", .white) { live.save() }
-                    }
+                HStack(spacing: px(12)) {
+                    WideButton("뒤로가기", .plain) { live.skip() }.accessibilityHint("저장하지 않고 넘어갑니다")
+                    WideButton("저장", .white) { live.save() }
                 }
-                .frame(height: px(62))
             }
             .onAppear { withAnimation(isStill ? nil : .easeOut(duration: 1.2).delay(0.3)) { shown = workout.reps } }
             .onChange(of: workout.reps) { shown = workout.reps }
@@ -336,13 +336,14 @@ struct DoneView: View {
                 }
             }
             .frame(height: px(9))
-            HStack {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
                 ForEach(top, id: \.self) { i in
                     HStack(spacing: px(4)) {
                         Circle().fill(Color.zones[i]).frame(width: px(8), height: px(8))
                         Text("\(HeartZones.names[i]) \(Format.time(times[i]))").text(13).monospacedDigit()
                     }
-                    if i != top.last { Spacer() }
+                    if i != top.last, !typeSize.isAccessibilitySize { Spacer() }
                 }
             }
             .lineLimit(1)
@@ -361,7 +362,7 @@ struct DoneView: View {
                         .monospacedDigit()
                         .foregroundStyle(i == chosen ? .black : Color(0xcfd0d6))
                         .frame(maxWidth: .infinity)
-                        .frame(height: px(isTwo ? 27 : 34))
+                        .frame(height: max(28, px(isTwo ? 30 : 38)))
                         .background(i == chosen ? .white : theme.control, in: RoundedRectangle(cornerRadius: px(isTwo ? 9 : 12)))
                 }
                 .buttonStyle(Springy())
@@ -378,6 +379,7 @@ struct EndSheet: View {
     @Environment(\.theme) private var theme
     @Binding var isShown: Bool
     @State private var isUp = false
+    @State private var drop: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -405,10 +407,17 @@ struct EndSheet: View {
                         .overlay { UnevenRoundedRectangle(topLeadingRadius: px(34), topTrailingRadius: px(34)).fill(theme.control.opacity(0.55)) }
                         .ignoresSafeArea()
                 }
+                .offset(y: drop)
+                .gesture(DragGesture()
+                    .onChanged { drop = max(0, $0.translation.height) }
+                    .onEnded { drag in
+                        if drag.translation.height > 80 { isShown = false } else { withAnimation(.spring) { drop = 0 } }
+                    })
                 .transition(.move(edge: .bottom))
             }
         }
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { isShown = false }
         .onAppear { withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { isUp = true } }
     }
 }
@@ -674,6 +683,7 @@ private struct Gauge: View {
                 }
                 Text(zone.map { HeartZones.advice[$0] } ?? " ").text(15)
             }
+            .accessibilityElement(children: .combine)
             .offset(y: px(44))
         }
         .padding(.bottom, px(44))

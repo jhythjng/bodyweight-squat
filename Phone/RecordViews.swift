@@ -15,7 +15,7 @@ struct StatsView: View {
             HStack(alignment: .top) {
                 BackTitle(title: "운동 기록", back: back)
                 Button("하나씩 보기") { isListing = true }
-                    .text(15, .semibold).foregroundStyle(theme.accent).frame(height: px(40)).fixedSize()
+                    .text(15, .semibold).foregroundStyle(theme.accent).fixedSize().frame(minHeight: 44)
             }
             Segments(choices: [(7, "7일"), (30, "30일"), (126, "18주")], value: $span)
             HStack(alignment: .firstTextBaseline, spacing: px(4)) {
@@ -32,7 +32,8 @@ struct StatsView: View {
                 }
                 .frame(height: px(128), alignment: .bottom)
                 .accessibilityElement()
-                .accessibilityLabel("기간별 개수")
+                .accessibilityLabel("기간별 개수 그래프")
+                .accessibilityValue("오늘 \(daily.last ?? 0)개, 가장 많은 날 \(daily.max() ?? 0)개")
                 HStack {
                     Text(span == 126 ? "18주 전" : "\(span - 1)일 전")
                     Spacer()
@@ -61,7 +62,8 @@ struct StatsView: View {
             Spacer()
             Text(value).text(16, .bold).monospacedDigit()
         }
-        .frame(height: px(46))
+        .frame(minHeight: px(46))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -95,8 +97,9 @@ struct LevelView: View {
                         Spacer()
                         Text("\(grouped(Records.levels[i]))개부터").text(16).monospacedDigit()
                     }
-                    .frame(height: px(36.5))
-                    .opacity(i < records.level ? 1 : 0.55)
+                    .frame(minHeight: px(36.5))
+                    .accessibilityElement(children: .combine)
+                    .opacity(i < records.level ? 1 : 0.65)
                 }
             }
             .card(18, 4)
