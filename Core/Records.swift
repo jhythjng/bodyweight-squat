@@ -24,8 +24,8 @@ struct Records: Equatable {
     let level: Level
     /// 깬 스테이지마다 가장 많이 받은 별.
     let stars: [Int: Int]
-    /// 끝까지 내려온 산.
-    let mountains: Set<Int>
+    /// 웹 게임마다 끝까지 간 코스.
+    let cleared: [String: Set<Int>]
 
     init(_ workouts: [Workout], now: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
@@ -58,7 +58,8 @@ struct Records: Equatable {
             stars[stage.id] = max(stars[stage.id] ?? 0, Game.stars(workout).filter { $0 }.count)
         }
         self.stars = stars
-        mountains = Set(workouts.filter(\.passes).compactMap { Ski.mountain($0.plan) })
+        let passed = workouts.filter(\.passes)
+        cleared = Dictionary(uniqueKeysWithValues: Journey.all.map { journey in (journey.program, Set(passed.compactMap { journey.course($0.plan) })) })
     }
 
     var today: Int { daily.last ?? 0 }
@@ -66,8 +67,10 @@ struct Records: Equatable {
     /// 다음에 도전할 스테이지. 다 깼으면 마지막이다.
     var nextStage: Int { Game.stages.first { stars[$0.id] == nil }?.id ?? Game.stages.count - 1 }
 
-    /// 다음에 내려올 산. 모두 내려왔으면 없다.
-    var nextMountain: Int? { (0..<Ski.mountains).first { !mountains.contains($0) } }
+    func courses(_ journey: Journey) -> Set<Int> { cleared[journey.program] ?? [] }
+
+    /// 다음에 갈 코스. 모두 끝냈으면 없다.
+    func nextCourse(_ journey: Journey) -> Int? { journey.names.indices.first { !courses(journey).contains($0) } }
 
     func isOpen(_ stage: Int) -> Bool { stage == 0 || stars[stage] != nil || stars[stage - 1] != nil }
 

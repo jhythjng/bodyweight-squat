@@ -4,14 +4,14 @@ import SwiftUI
 struct PhoneApp: App {
     @StateObject private var library: Library
     @StateObject private var live: LiveWorkout
-    @StateObject private var ski: SkiGame
+    @StateObject private var web: WebGame
 
     init() {
         let library = Library()
         _library = StateObject(wrappedValue: library)
         let live = LiveWorkout(library: library)
         _live = StateObject(wrappedValue: live)
-        _ski = StateObject(wrappedValue: SkiGame(live: live, library: library))
+        _web = StateObject(wrappedValue: WebGame(live: live, library: library))
     }
 
     var body: some Scene {
@@ -19,7 +19,7 @@ struct PhoneApp: App {
             Themed { RootView() }
                 .environmentObject(library)
                 .environmentObject(live)
-                .environmentObject(ski)
+                .environmentObject(web)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
@@ -43,7 +43,7 @@ private struct Themed<Content: View>: View {
 }
 
 enum Page: Hashable {
-    case home, squat, game, programs, settings, ski, stages
+    case home, squat, game, programs, settings, stages, web(String)
     case stats, level, medals, days(String), tuning
 
     /// 아래 탭 가운데 어디에 속하는지.
@@ -52,7 +52,7 @@ enum Page: Hashable {
         case .stats, .level, .medals: return .home
         case .days: return .programs
         case .tuning: return .settings
-        case .ski, .stages: return .game
+        case .web, .stages: return .game
         default: return self
         }
     }
@@ -64,7 +64,7 @@ enum Page: Hashable {
 struct RootView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
-    @EnvironmentObject private var ski: SkiGame
+    @EnvironmentObject private var web: WebGame
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -73,13 +73,13 @@ struct RootView: View {
     @State private var battle = Battle()
     @State private var celebration = CGPoint.zero
     @State private var isAsking = false
-    /// 스키 게임을 열기 전 화면.
+    /// 웹 게임을 열기 전 화면.
     @State private var cameFrom = Page.home
 
     var body: some View {
         ZStack {
-            if isSki {
-                SkiView(game: ski).ignoresSafeArea()
+            if isWeb {
+                WebGameView(game: web).ignoresSafeArea()
             } else if isBattle {
                 BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             } else if live.stage == .none, page.tab == .game {
@@ -89,7 +89,7 @@ struct RootView: View {
             }
             if isChoosing {
                 StagesView(page: $page).simultaneousGesture(swipeBack).accessibilityAction(.escape) { goBack() }
-            } else if !isSki { VStack(spacing: 0) {
+            } else if !isWeb { VStack(spacing: 0) {
                 content
                     .padding(.horizontal, px(20))
                     .padding(.top, px(12))
@@ -97,14 +97,14 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if live.stage == .none { TabBar(page: $page) }
             } }
-            if isLive, !isBattle, !isSki {
+            if isLive, !isBattle, !isWeb {
                 Climber(theme: theme, climb: climb, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             }
-            if live.stage == .done, !isSki, celebration != .zero {
+            if live.stage == .done, !isWeb, celebration != .zero {
                 Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
             }
             if live.undo != nil { undoBar }
-            if isAsking, live.stage == .running, !isSki { EndSheet(isShown: $isAsking) }
+            if isAsking, live.stage == .running, !isWeb { EndSheet(isShown: $isAsking) }
         }
         .foregroundStyle(.white)
         .background(theme.base.ignoresSafeArea())
@@ -117,12 +117,12 @@ struct RootView: View {
         .onChange(of: live.stage) { old, new in
             UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
             isAsking = false
-            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { [Game.program, Ski.program].contains($0.program) ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program || Journey.of(live.plan) != nil ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
-        .onChange(of: isSki, initial: true) { if isSki { ski.open() } else { ski.close() } }
-        .onAppear { ski.onClose = { page = cameFrom } }
+        .onChange(of: journey, initial: true) { if let journey { web.open(journey) } else { web.close() } }
+        .onAppear { web.onClose = { page = cameFrom } }
         .onChange(of: page, initial: true) { old, new in
-            if new == .ski, old != .ski { cameFrom = old }
+            if case .web = new { if case .web = old {} else { cameFrom = old } }
             library.visiting = new.tab == .game ? Theme.game.id : nil
         }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
@@ -135,10 +135,13 @@ struct RootView: View {
         #endif
     }
 
-    /// 스키 게임이 화면을 모두 쓰는 때. 산을 고를 때부터 마지막 점프가 끝날 때까지다.
-    private var isSki: Bool {
-        live.stage == .none ? page == .ski : Ski.isSki(live.plan) && !(live.stage == .done && ski.isOver)
+    /// 화면을 모두 쓰는 웹 게임. 코스를 고를 때부터 마지막 장면이 끝날 때까지다.
+    private var journey: Journey? {
+        if live.stage == .none { return Journey.all.first { page == .web($0.program) } }
+        return live.stage == .done && web.isOver ? nil : Journey.of(live.plan)
     }
+
+    private var isWeb: Bool { journey != nil }
 
     /// 몬스터 대결의 세계를 고르는 때.
     private var isChoosing: Bool { live.stage == .none && page == .stages }
@@ -200,7 +203,7 @@ struct RootView: View {
 
     @ViewBuilder private var menu: some View {
         switch page {
-        case .ski, .stages: EmptyView()
+        case .web, .stages: EmptyView()
         case .home: HomeView(page: $page)
         case .squat: SquatView()
         case .game: LobbyView(page: $page)
@@ -254,7 +257,7 @@ struct RootView: View {
         case "settings": page = .settings
         case "stats": page = .stats
         case "tuning": page = .tuning
-        case "ski": page = .ski
+        case "ski", "run": page = .web(defaults.string(forKey: "page")!)
         case "stages": page = .stages
         case "level": page = .level
         case "medals": page = .medals

@@ -273,7 +273,7 @@ final class LiveWorkout: ObservableObject {
         stage = .done
         send(.received)
         say(Game.stage(flow.plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
-        // 스키 게임은 마지막 점프가 남아 있다. 완료 화면을 떠날 때 끈다.
+        // 웹 게임은 마지막 장면이 남아 있다. 완료 화면을 떠날 때 끈다.
         if !isQuiet { sounds.stop() }
         // 스쿼트가 아닌 움직임을 기록한 것이라 센 것이 있어도 운동으로 남기지 않는다.
         if flow.plan.recording == .other {
@@ -299,8 +299,8 @@ final class LiveWorkout: ObservableObject {
 
     private func say(_ text: String) { if settings.speaks, !isQuiet { sounds.say(text) } }
 
-    /// 스키 게임은 화면이 보이는 동안 제 소리를 낸다.
-    private var isQuiet: Bool { Ski.isSki(plan) && UIApplication.shared.applicationState == .active }
+    /// 웹 게임은 화면이 보이는 동안 제 소리를 낸다.
+    private var isQuiet: Bool { Journey.of(plan) != nil && UIApplication.shared.applicationState == .active }
 
     private func fail(_ message: String) {
         problem = message

@@ -8,12 +8,12 @@ struct SkiCard: View {
     var height: CGFloat = 120
 
     var body: some View {
-        let done = library.records.mountains.count
-        Button { page = .ski } label: {
+        let done = library.records.courses(.ski).count
+        Button { page = .web(Journey.ski.program) } label: {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: px(2)) {
                     Text("스쿼트 스키").text(24, .bold)
-                    Text(done == 0 ? "한 개에 10m씩 설산을 내려와요" : done == Ski.mountains ? "다섯 산을 모두 내려왔어요" : "내려온 산 \(done)/\(Ski.mountains)").text(15, .semibold)
+                    Text(done == 0 ? "한 개에 10m씩 설산을 내려와요" : done == Journey.ski.names.count ? "다섯 산을 모두 내려왔어요" : "내려온 산 \(done)/\(Journey.ski.names.count)").text(15, .semibold)
                 }
                 Spacer(minLength: px(8))
                 Text("출발").text(16, .bold).fixedSize()

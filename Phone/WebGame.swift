@@ -2,14 +2,15 @@ import Combine
 import SwiftUI
 import WebKit
 
-/// 스키 게임 화면(Phone/Ski)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
+/// 웹으로 그린 게임 화면(Phone/Ski, Phone/Run)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
 /// 화면 파일은 모두 앱 안에 있어 인터넷 없이 돈다.
-final class SkiGame: NSObject, ObservableObject {
+final class WebGame: NSObject, ObservableObject {
     /// 화면이 할 일을 다 했다. 완료 화면으로 넘어가도 된다.
     @Published private(set) var isOver = false
     @Published private(set) var web: WKWebView?
     var onClose: () -> Void = {}
 
+    private(set) var journey = Journey.ski
     private let live: LiveWorkout
     private let library: Library
     private var isLoaded = false
@@ -33,11 +34,15 @@ final class SkiGame: NSObject, ObservableObject {
             .store(in: &watching)
     }
 
-    func open() {
+    func open(_ journey: Journey) {
+        if web != nil, journey != self.journey { close() }
         guard web == nil else { return }
+        self.journey = journey
+        isOver = false
+        ended = nil
         let settings = WKWebViewConfiguration()
         settings.websiteDataStore = .nonPersistent()
-        settings.userContentController.add(Messages(self), name: "ski")
+        settings.userContentController.add(Messages(self), name: journey.program)
         let web = WKWebView(frame: UIScreen.main.bounds, configuration: settings)
         web.navigationDelegate = self
         web.isOpaque = false
@@ -65,19 +70,19 @@ final class SkiGame: NSObject, ObservableObject {
 
     private func load() {
         isLoaded = false
-        guard let folder = Bundle.main.url(forResource: "Ski", withExtension: nil) else { return }
-        web?.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
+        guard let folder = Bundle.main.resourceURL else { return }
+        web?.loadFileURL(folder.appendingPathComponent("\(journey.folder)/index.html"), allowingReadAccessTo: folder)
     }
 
     // MARK: 화면으로
 
     private func tick() {
-        guard Ski.isSki(live.plan), live.stage != .none else { return }
+        guard Journey.of(live.plan) == journey, live.stage != .none else { return }
         if live.stage == .done {
             // 화면이 끝났다고 알리지 못해도 기록은 저장할 수 있어야 한다.
             let since = ended ?? Date()
             ended = since
-            if live.result?.isComplete != true || Date().timeIntervalSince(since) > 28 { isOver = true }
+            if live.result?.isComplete != true || Date().timeIntervalSince(since) > 36 { isOver = true }
             return
         }
         stretchRest()
@@ -93,7 +98,7 @@ final class SkiGame: NSObject, ObservableObject {
         live.extendRest(15)
     }
 
-    private func calm(_ start: Int) -> Int { Ski.calm(from: start, zones: HeartZones(age: library.settings.age)) }
+    private func calm(_ start: Int) -> Int { Journey.calm(from: start, zones: HeartZones(age: library.settings.age)) }
 
     private struct State: Encodable {
         var phase: String
@@ -102,13 +107,16 @@ final class SkiGame: NSObject, ObservableObject {
         var hr = 0, hr0 = 0, calm = 0
         var paused = false, lost = false, complete = false
         var why = 0, course = 0, level = 0
+        /// 지난번에 한 개에 걸린 시간. 처음이면 0.
+        var pace = 0.0
     }
 
     private var state: State {
-        guard live.stage != .none, let index = live.plan?.step?.index, Ski.isSki(live.plan) else { return State(phase: "none") }
+        guard live.stage != .none, let index = live.plan?.step?.index, let course = journey.course(live.plan) else { return State(phase: "none") }
         var state = State(phase: "connect")
-        state.course = index / Ski.levels
-        state.level = index % Ski.levels
+        state.course = course
+        state.level = index % Journey.levels
+        state.pace = journey.lastPace(course, library.workouts) ?? 0
         guard live.stage != .connecting, let flow = live.flow else { return state }
         switch flow.phase {
         case .ready: state.phase = "ready"
@@ -136,7 +144,7 @@ final class SkiGame: NSObject, ObservableObject {
 
     private func call<Value: Encodable>(_ name: String, _ value: Value) {
         guard isLoaded, let web, let data = try? JSONEncoder().encode(value) else { return }
-        web.evaluateJavaScript("ski.\(name)(\(String(decoding: data, as: UTF8.self)))")
+        web.evaluateJavaScript("\(journey.program).\(name)(\(String(decoding: data, as: UTF8.self)))")
     }
 
     // MARK: 화면에서
@@ -149,7 +157,7 @@ final class SkiGame: NSObject, ObservableObject {
 
     private struct Message: Decodable {
         var ready, over, close, cancel, skip, stop, pause: Bool?
-        var start: Ski.Course?
+        var start: Journey.Course?
         var prefs: Prefs?
         var more: Double?
         var fix: Int?
@@ -162,19 +170,19 @@ final class SkiGame: NSObject, ObservableObject {
               let message = try? JSONDecoder().decode(Message.self, from: data) else { return }
         if message.ready == true {
             isLoaded = true
-            var prefs = UserDefaults.standard.data(forKey: "ski").flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) } ?? Prefs()
-            // 지난번 산을 이미 내려왔으면 게임 탭에 적힌 다음 산을 골라 둔다.
-            if library.records.mountains.contains(prefs.course), let next = library.records.nextMountain { prefs.course = next }
+            var prefs = UserDefaults.standard.data(forKey: journey.program).flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) } ?? Prefs()
+            // 지난번 코스를 이미 끝냈으면 게임 탭에 적힌 다음 코스를 골라 둔다.
+            if library.records.courses(journey).contains(prefs.course), let next = library.records.nextCourse(journey) { prefs.course = next }
             prefs.zones = HeartZones(age: library.settings.age).starts
             call("prefs", prefs)
             push()
         }
-        if let prefs = message.prefs { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: "ski") }
-        if let course = message.start, course.isValid {
+        if let prefs = message.prefs { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: journey.program) }
+        if let course = message.start, let plan = journey.plan(course, library.settings) {
             isOver = false
             ended = nil
             extra = (0, 0)
-            live.start(course.plan(library.settings))
+            live.start(plan)
         }
         if let key = message.sound, let text = message.data, let sound = Data(base64Encoded: text) { live.sounds.learn(key, sound) }
         if let key = message.play { live.sounds.play(key, volume: message.volume ?? 1) }
@@ -192,8 +200,8 @@ final class SkiGame: NSObject, ObservableObject {
 
     /// 화면이 이 물건을 붙들고 있지 않게 사이에 둔다.
     private final class Messages: NSObject, WKScriptMessageHandler {
-        weak var game: SkiGame?
-        init(_ game: SkiGame) { self.game = game }
+        weak var game: WebGame?
+        init(_ game: WebGame) { self.game = game }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             game?.receive(message.body)
@@ -201,7 +209,7 @@ final class SkiGame: NSObject, ObservableObject {
     }
 }
 
-extension SkiGame: WKNavigationDelegate {
+extension WebGame: WKNavigationDelegate {
     /// 앱 안의 화면 말고는 아무 데도 열지 않는다.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
@@ -211,8 +219,8 @@ extension SkiGame: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
 }
 
-struct SkiView: UIViewRepresentable {
-    @ObservedObject var game: SkiGame
+struct WebGameView: UIViewRepresentable {
+    @ObservedObject var game: WebGame
 
     func makeUIView(context: Context) -> UIView { UIView() }
 

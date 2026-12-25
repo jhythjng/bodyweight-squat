@@ -22,7 +22,7 @@ final class Sounds {
     }) }
     private func makeWin() -> AVAudioPCMBuffer? { make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)]) }
     private var isOn = false
-    /// 스키 게임이 만들어 건네준 소리. 겹쳐 나도록 돌아가며 쓴다.
+    /// 웹 게임이 만들어 건네준 소리. 겹쳐 나도록 돌아가며 쓴다.
     private var learned: [String: AVAudioPCMBuffer] = [:]
     private let others = (0..<5).map { _ in AVAudioPlayerNode() }
     private let wind = AVAudioPlayerNode()
@@ -77,7 +77,7 @@ final class Sounds {
 
     func rep(_ number: Int) { play(number % 10 == 0 ? power : coin) }
 
-    // MARK: 스키 게임
+    // MARK: 웹 게임
 
     /// - Parameter data: 44.1kHz 한 채널, 16비트 소리.
     func learn(_ key: String, _ data: Data) {
@@ -88,6 +88,8 @@ final class Sounds {
         data.withUnsafeBytes { bytes in
             for i in 0..<count { out[i] = Float(Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))) / 32_767 }
         }
+        // 앞 게임이나 앞 코스의 둘레 소리가 이어지지 않게 한다.
+        if key == "wind" { wind.stop() }
         learned[key] = key == "wind" ? looped(buffer) : buffer
     }
 
@@ -114,7 +116,7 @@ final class Sounds {
         node.play()
     }
 
-    /// 바람의 세기. 0부터 1까지.
+    /// 바람이나 물결 같은 둘레 소리의 크기. 0부터 1까지.
     func blow(_ level: Double) {
         guard isOn, engine.isRunning, let sound = learned["wind"] else { return }
         wind.volume = Float(max(0, min(1, level)))
