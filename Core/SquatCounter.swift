@@ -24,7 +24,7 @@ struct Vector: Equatable {
 /// - 높이: 손목이 내려갔다가 다시 올라온다. 팔을 고정하면 또렷하다.
 /// - 기울기: 앉으면서 팔을 들면 높이 변화가 상쇄되지만 손목이 기울었다가 돌아온다.
 ///
-/// 상수는 공개 자료 MM-Fit의 스쿼트 기록에 맞춰 정했다.
+/// 기울기 상수는 공개 자료 MM-Fit의 스쿼트 기록에, 높이 상수는 애플워치로 직접 잰 기록에 맞춰 정했다.
 struct SquatCounter {
     static let hz = 50.0
 
@@ -64,6 +64,9 @@ struct SquatCounter {
 
     /// 두 신호가 같은 동작을 두 번 세지 않게 한다.
     private func accept(_ move: Move) -> Bool {
+        // 높이로 잘 세고 있으면 기울기는 보지 않는다. 끝나고 폰을 만지는 손을 세지 않게 한다.
+        if move.isTilt, recent.count > 1, recent.suffix(2).allSatisfy({ !$0.isTilt }), let last = recent.last,
+           Double(move.end - last.end) < 10 * Self.hz { return false }
         for old in recent {
             let overlap = min(move.end, old.end) - max(move.start, old.start)
             let shorter = min(move.end - move.start, old.end - old.start)
@@ -77,57 +80,63 @@ struct SquatCounter {
     }
 }
 
-/// 내려가는 속도와 올라오는 속도가 차례로 충분히 나오면 한 개로 본다.
+/// 일어서는 움직임이 또렷하면 한 개로 본다. 천천히 앉으면 내려가는 속도는 거의 드러나지 않지만
+/// 일어서는 속도는 늘 드러난다. 앉으면서 팔을 고쳐 잡는 것은 괜찮고, 일어서는 동안 손목이 크게 돌면 팔만 움직인 것이다.
 private struct HeightDetector {
-    private enum Stage { case standing, down, up }
-
-    private static let speed = 0.25 // m/s
-    private static let travel = 0.14 // m
-    private static let maxTurn = 30.0 // 도. 이보다 많이 돌아갔으면 팔만 움직인 것이다.
+    private static let speed = 0.25 // m/s. 일어서는 가장 빠른 속도
+    private static let rise = 0.18 // m
+    private static let descent = 0.06 // m
+    private static let riseTurn = 60.0 // 도. 일어서는 동안
+    private static let turn = 100.0 // 도. 앉기 시작한 때부터
 
     private var smooth = Biquad.lowPass(3)
     private var drift = Biquad.highPass(0.15)
     private let leak = exp(-2 * Double.pi * 0.15 / SquatCounter.hz)
     private var velocity = 0.0
-    private var stage = Stage.standing
-    private var start = 0
-    private var startGravity = Vector(x: 0, y: 0, z: 0)
     private var descended = 0.0
-    private var ascended = 0.0
+    /// 앉기 시작한 순번과 그때의 손목 방향.
+    private var start: (index: Int, gravity: Vector)?
+    private var maxTurn = 0.0
+    private var up: (gravity: Vector, height: Double, speed: Double, turn: Double)?
 
-    mutating func add(up: Double, gravity: Vector, index: Int) -> Int? {
-        let acceleration = drift.add(smooth.add(up) * 9.81)
-        velocity = velocity * leak + acceleration / SquatCounter.hz
+    mutating func add(up value: Double, gravity: Vector, index: Int) -> Int? {
+        velocity = velocity * leak + drift.add(smooth.add(value) * 9.81) / SquatCounter.hz
 
-        if stage == .standing, velocity < -Self.speed {
-            stage = .down
-            start = index
-            startGravity = gravity
+        if start == nil, velocity < -0.1 {
+            start = (index, gravity)
             descended = 0
+            maxTurn = 0
         }
-        if stage == .down {
+        guard let start else { return nil }
+        maxTurn = max(maxTurn, gravity.angle(to: start.gravity))
+        if up == nil {
             descended -= min(velocity, 0) / SquatCounter.hz
-            if velocity > Self.speed {
-                stage = .up
-                ascended = 0
-            } else if index - start > 350 {
-                stage = .standing
-            }
+            // 너무 오래 앉아 있으면 다시 앉을 때부터 새로 본다.
+            if index - start.index > 350, velocity > -0.1 { self.start = nil }
+            if velocity > 0.1 { up = (gravity, 0, 0, 0) }
         }
-        guard stage == .up else { return nil }
-        ascended += max(velocity, 0) / SquatCounter.hz
-        guard velocity < Self.speed * 0.3 else { return nil }
-        stage = .standing
-        let seconds = Double(index - start) / SquatCounter.hz
-        guard descended > Self.travel, ascended > Self.travel, seconds > 0.7, seconds < 7,
-              gravity.angle(to: startGravity) < Self.maxTurn else { return nil }
-        return start
+        guard var rising = up else { return nil }
+        rising.height += max(velocity, 0) / SquatCounter.hz
+        rising.speed = max(rising.speed, velocity)
+        rising.turn = max(rising.turn, gravity.angle(to: rising.gravity))
+        guard velocity < 0.075 else {
+            up = rising
+            return nil
+        }
+        up = nil
+        // 일어서다 잠깐 멈춘 것일 수 있으므로 앉은 것은 그대로 두고 다음 움직임을 본다.
+        guard rising.height > Self.rise, rising.speed > Self.speed else { return nil }
+        self.start = nil
+        guard descended > Self.descent, rising.turn < Self.riseTurn, maxTurn < Self.turn,
+              Double(index - start.index) / SquatCounter.hz > 0.7 else { return nil }
+        return start.index
     }
 }
 
 /// 손목이 선 자세에서 크게 기울었다가 돌아오면 한 개로 본다.
 private struct TiltDetector {
     private static let minimum = 25.0 // 도
+    private static let maximum = 110.0 // 도. 이보다 크면 팔을 휘저은 것이다.
 
     private var filters = [Biquad.lowPass(1.5), Biquad.lowPass(1.5), Biquad.lowPass(1.5)]
     private var origin: Vector?
@@ -135,6 +144,8 @@ private struct TiltDetector {
     private var peaks: [Double] = []
     private var start: Int?
     private var peak = 0.0
+    /// 팔을 휘저은 뒤 이 순번까지는 세지 않는다.
+    private var quietUntil = 0
 
     mutating func add(gravity: Vector, index: Int) -> Int? {
         guard let origin else {
@@ -161,7 +172,8 @@ private struct TiltDetector {
         if angle < peak * 0.65 {
             self.start = nil
             let seconds = Double(index - start) / SquatCounter.hz
-            guard seconds > 0.6, seconds < 6 else { return nil }
+            if peak > Self.maximum { quietUntil = index + Int(3 * SquatCounter.hz) }
+            guard seconds > 0.6, seconds < 6, index >= quietUntil else { return nil }
             peaks = peaks.suffix(3) + [peak]
             return start
         }
