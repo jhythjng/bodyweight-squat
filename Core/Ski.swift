@@ -5,6 +5,9 @@ import Foundation
 enum Ski {
     static let program = "ski"
     static let mountains = 5
+    /// 쉬운 산부터. 화면(Phone/Ski/game.js의 COURSES)과 같은 차례, 같은 개수다.
+    static let names = ["북한산", "설악산", "한라산", "백두산", "에베레스트"]
+    static let reps = [30, 60, 100, 150, 200]
     static let levels = 3
 
     /// 화면에서 고른 산. 세트마다 할 개수와 그 사이 휴식(초)이 들어 있다.

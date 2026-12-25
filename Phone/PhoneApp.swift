@@ -34,7 +34,7 @@ private struct Themed<Content: View>: View {
     @Environment(\.accessibilityReduceTransparency) private var isSolid
     @ViewBuilder let content: () -> Content
 
-    /// 게임은 세계마다 정해진 테마로 보여 준다.
+    /// 게임을 고를 때는 게임 색으로, 대결은 세계마다 정해진 테마로 보여 준다.
     private var shown: String { (live.stage == .none ? library.visiting : live.plan?.theme) ?? library.settings.theme }
 
     var body: some View {
@@ -43,7 +43,7 @@ private struct Themed<Content: View>: View {
 }
 
 enum Page: Hashable {
-    case home, squat, game, programs, settings, ski
+    case home, squat, game, programs, settings, ski, stages
     case stats, level, medals, days(String), tuning
 
     /// 아래 탭 가운데 어디에 속하는지.
@@ -52,7 +52,7 @@ enum Page: Hashable {
         case .stats, .level, .medals: return .home
         case .days: return .programs
         case .tuning: return .settings
-        case .ski: return .game
+        case .ski, .stages: return .game
         default: return self
         }
     }
@@ -82,10 +82,14 @@ struct RootView: View {
                 SkiView(game: ski).ignoresSafeArea()
             } else if isBattle {
                 BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
+            } else if live.stage == .none, page.tab == .game {
+                LinearGradient(stops: [.init(color: Color(0x1b4a93), location: 0), .init(color: theme.base, location: 0.38)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             } else {
                 Backdrop(theme: theme, kind: backdrop, climb: climb, isPaused: isLive && live.flow?.isPaused == true).ignoresSafeArea()
             }
-            if !isSki { VStack(spacing: 0) {
+            if isChoosing {
+                StagesView(page: $page).simultaneousGesture(swipeBack).accessibilityAction(.escape) { goBack() }
+            } else if !isSki { VStack(spacing: 0) {
                 content
                     .padding(.horizontal, px(20))
                     .padding(.top, px(12))
@@ -113,11 +117,14 @@ struct RootView: View {
         .onChange(of: live.stage) { old, new in
             UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
             isAsking = false
-            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : $0.program == Ski.program ? .home : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { [Game.program, Ski.program].contains($0.program) ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
         .onChange(of: isSki, initial: true) { if isSki { ski.open() } else { ski.close() } }
         .onAppear { ski.onClose = { page = cameFrom } }
-        .onChange(of: page) { old, new in if new == .ski { cameFrom = old } }
+        .onChange(of: page, initial: true) { old, new in
+            if new == .ski, old != .ski { cameFrom = old }
+            library.visiting = new.tab == .game ? Theme.game.id : nil
+        }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
@@ -132,6 +139,9 @@ struct RootView: View {
     private var isSki: Bool {
         live.stage == .none ? page == .ski : Ski.isSki(live.plan) && !(live.stage == .done && ski.isOver)
     }
+
+    /// 몬스터 대결의 세계를 고르는 때.
+    private var isChoosing: Bool { live.stage == .none && page == .stages }
 
     private var isLive: Bool { live.stage == .running && live.flow?.isActive == true }
 
@@ -190,10 +200,10 @@ struct RootView: View {
 
     @ViewBuilder private var menu: some View {
         switch page {
-        case .ski: EmptyView()
+        case .ski, .stages: EmptyView()
         case .home: HomeView(page: $page)
         case .squat: SquatView()
-        case .game: GameView(page: $page)
+        case .game: LobbyView(page: $page)
         case .programs: ProgramsView(page: $page)
         case .settings: SettingsView(page: $page)
         case .tuning: TuningView { page = .settings }
@@ -245,6 +255,7 @@ struct RootView: View {
         case "stats": page = .stats
         case "tuning": page = .tuning
         case "ski": page = .ski
+        case "stages": page = .stages
         case "level": page = .level
         case "medals": page = .medals
         case "days": page = .days("five")

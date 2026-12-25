@@ -11,7 +11,7 @@ final class Library: ObservableObject {
         didSet { if settings != oldValue { UserDefaults.standard.settings = settings } }
     }
     @Published var problem: String?
-    /// 게임 지도에서 보고 있는 세계. 그동안 화면을 그 세계의 테마로 바꾼다.
+    /// 게임 탭을 보는 동안 고른 테마 대신 쓰는 테마.
     @Published var visiting: String?
 
     private var store: WorkoutStore?

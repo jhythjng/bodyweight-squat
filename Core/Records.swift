@@ -66,6 +66,9 @@ struct Records: Equatable {
     /// 다음에 도전할 스테이지. 다 깼으면 마지막이다.
     var nextStage: Int { Game.stages.first { stars[$0.id] == nil }?.id ?? Game.stages.count - 1 }
 
+    /// 다음에 내려올 산. 모두 내려왔으면 없다.
+    var nextMountain: Int? { (0..<Ski.mountains).first { !mountains.contains($0) } }
+
     func isOpen(_ stage: Int) -> Bool { stage == 0 || stars[stage] != nil || stars[stage - 1] != nil }
 
     var medals: [Medal] {

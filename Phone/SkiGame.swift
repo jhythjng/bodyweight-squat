@@ -163,6 +163,8 @@ final class SkiGame: NSObject, ObservableObject {
         if message.ready == true {
             isLoaded = true
             var prefs = UserDefaults.standard.data(forKey: "ski").flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) } ?? Prefs()
+            // 지난번 산을 이미 내려왔으면 게임 탭에 적힌 다음 산을 골라 둔다.
+            if library.records.mountains.contains(prefs.course), let next = library.records.nextMountain { prefs.course = next }
             prefs.zones = HeartZones(age: library.settings.age).starts
             call("prefs", prefs)
             push()

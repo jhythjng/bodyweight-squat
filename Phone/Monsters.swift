@@ -217,22 +217,3 @@ extension Game.Monster {
         }
     }
 }
-
-/// 상대 하나를 가만히 보여 준다.
-struct MonsterPicture: View {
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    let monster: Game.Monster
-    let world: String
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { timeline in
-            Canvas { context, size in
-                var pen = Pen(g: context)
-                pen.g.translateBy(x: size.width / 2, y: size.height * 0.94)
-                let t = isStill ? 1 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
-                monster.draw(pen, world, t, scale: size.height / 118)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}

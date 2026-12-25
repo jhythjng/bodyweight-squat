@@ -29,7 +29,7 @@ struct Theme: Identifiable, Equatable {
 
     static func == (a: Theme, b: Theme) -> Bool { a.id == b.id }
 
-    static func of(_ id: String) -> Theme { (all + [fire]).first { $0.id == id } ?? all[0] }
+    static func of(_ id: String) -> Theme { (all + [fire, game]).first { $0.id == id } ?? all[0] }
 
     var ringGradient: Gradient { Gradient(stops: ring.map { .init(color: Color($0.1), location: $0.0) }) }
 
@@ -77,6 +77,19 @@ struct Theme: Identifiable, Equatable {
         theme.star = Color(0xffe066)
         theme.menu = 0.5
         theme.sky = [[0x1c0a14, 0x5a1c22, 0xb0402a], [0x1c0a14, 0x5a1c22, 0xb0402a]]
+        return theme
+    }()
+
+    /// 게임을 고르는 화면. 스키 화면과 같은 남색에 노란 단추다.
+    static let game: Theme = {
+        var theme = all[0]
+        theme.id = "game"
+        theme.name = "게임"
+        theme.card = Color(0x1b3161)
+        theme.control = Color(0x2a4580)
+        theme.base = Color(0x0e2148)
+        theme.quiet = Color(0xb9c8e6)
+        theme.tab = Color(0x1d3a72, 0.95)
         return theme
     }()
 
