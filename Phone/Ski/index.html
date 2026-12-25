@@ -121,6 +121,20 @@ body:not(.app) :is(#fix,#close){display:none}
 #wait strong{font-size:120px;line-height:1;font-weight:800}#wait strong:empty{display:none}#wait p{font-size:20px;font-weight:700;line-height:1.5;white-space:pre-line}
 #wait button{background:#2a4681;font-size:18px;font-weight:800;min-height:56px;padding:0 32px;margin-top:14px}
 #lost{position:absolute;z-index:3;left:50%;top:26%;transform:translateX(-50%);background:#fff;color:#10244f;font-size:15px;font-weight:800;border-radius:14px;padding:9px 14px;white-space:nowrap}
+/* 단추 크기: 기호 단추는 48, 누르는 큰 단추는 모두 56, 고르는 작은 단추는 44 */
+.ic{flex:none;width:48px;height:48px;min-height:48px;padding:0!important;display:grid;place-items:center;background:var(--panel);border-radius:16px}.ic svg{width:22px;height:22px;display:block}
+.pz svg:last-child,.pz.on svg:first-child{display:none}.pz.on svg:last-child{display:block}
+.main,.two button,.two .main,#leave,#go,#minus,#plus,#pick .main{min-height:56px;height:56px;border-radius:18px;font-size:18px;font-weight:800;line-height:1.2}
+.two{grid-template-columns:1fr 1fr;gap:8px}.two.act{grid-template-columns:56px 56px 1fr 1fr}.two.act button{font-size:17px!important;letter-spacing:-.02em;padding:0 4px}.two.act .ic{width:56px;height:56px;border-radius:18px}.act .ic svg{width:24px;height:24px}
+.sky .ic{position:absolute;z-index:4;top:max(12px,env(safe-area-inset-top));right:12px}.sky :is(#sndp,#close){width:48px;top:max(12px,env(safe-area-inset-top))}.sky #close{right:auto;left:12px}
+#fix{grid-template-columns:1fr 1fr}
+/* 소리 크기 막대 */
+.vh{display:flex;justify-content:space-between;align-items:baseline}.vh span{font-size:15px;color:var(--go);font-variant-numeric:tabular-nums}
+.vol{display:grid;grid-template-columns:24px 1fr 24px;gap:12px;align-items:center;background:#1f386e;border-radius:16px;padding:0 14px;height:56px;margin-bottom:6px}.vol svg{width:24px;height:24px;color:var(--quiet)}
+#vol{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none;outline-offset:2px}
+#vol::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--go) var(--v,50%),#0e2148 var(--v,50%))}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#vol::-moz-range-track{height:8px;border-radius:4px;background:#0e2148}#vol::-moz-range-progress{height:8px;border-radius:4px;background:var(--go)}#vol::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
 </style>
 </head>
 <body>
@@ -132,7 +146,7 @@ body:not(.app) :is(#fix,#close){display:none}
 <div id="pin" hidden><span id="pinn">마을</span> <b id="pinm"></b></div>
 <div class="hud" id="ride" hidden>
   <div class="top"><div><b id="where"></b><br><span id="slope"></span></div>
-    <div class="r"><button class="icon" id="snd" aria-label="소리 설정" style="width:auto;padding:0 14px">소리</button><button class="icon" id="pause" aria-label="일시정지">Ⅱ</button></div></div>
+    <div class="r"><button class="ic" id="snd" aria-label="소리 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button><button class="ic pz" id="pause" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.200v13.600a1.300 1.300 0 0 0 2 1.100l10.600-6.800a1.300 1.300 0 0 0 0-2.200L9 4.100a1.300 1.300 0 0 0-2 1.100Z" fill="currentColor"/></svg></button><button class="ic" id="rstop" aria-label="중지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="15" rx="2.600" fill="currentColor"/></svg></button></div></div>
   <div class="dots" id="dots" aria-hidden="true"></div>
   <div class="count"><strong id="n">0</strong><em id="left"></em><div id="far"><span id="tolab">마을까지</span><b id="togo"></b></div></div>
   <div id="rail" aria-hidden="true"><div id="fillr"></div><div id="ticks"></div><div id="mark"><span id="alt"></span></div></div>
@@ -140,11 +154,11 @@ body:not(.app) :is(#fix,#close){display:none}
     <div id="info"><div class="pulse" id="rhr" role="img"><svg class="hb" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21.3C5.2 15.8 1 12 1 7.1 1 3.6 3.7 1 7 1c2 0 3.9 1 5 2.7C13.100 2 15 1 17 1c3.300 0 6 2.600 6 6.100 0 4.900-4.200 8.700-11 14.200Z" fill="currentColor"/></svg><b id="hrn"></b><em id="hrz"></em></div><div class="pulse" id="tempo" role="img"><svg class="hb" viewBox="0 0 24 22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="13" r="7.6"/><path d="M12 13V8.800M9.500 1.600h5M12 1.600v3.500"/></g></svg><b id="tn"></b><em id="tz"></em></div><div class="hill" id="hillh" aria-hidden="true"></div><div class="hill" id="hillt" aria-hidden="true"></div></div>
     <button class="main" id="go">스쿼트 한 개</button>
     <div class="tries"><button id="auto" aria-pressed="false">자동</button><button data-go="jump">점프</button><button data-go="cliff" id="cliff">절벽</button><button data-go="end">완주</button><button id="toLift">휴식</button><button data-hill>산 고르기</button></div>
-    <div class="two" id="fix"><button id="minus">하나 빼기</button><button id="rstop">중지</button><button id="plus">하나 더하기</button></div>
+    <div class="two" id="fix"><button id="minus">하나 빼기</button><button id="plus">하나 더하기</button></div>
   </div>
 </div>
 <div class="hud" id="pick" hidden>
-  <div class="sky"><button class="icon" id="close" aria-label="닫기">닫기</button><h1>어느 산을 내려올까요?</h1><button class="icon" id="sndp" aria-label="소리 설정">소리</button><div id="range"></div></div>
+  <div class="sky"><button class="ic" id="close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><h1>어느 산을 내려올까요?</h1><button class="ic" id="sndp" aria-label="소리 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button><div id="range"></div></div>
   <div id="names" aria-hidden="true"></div>
   <p id="cline"><b id="cname"></b><span id="csay"></span></p>
   <div class="seg" id="levels" role="group" aria-label="난이도"></div>
@@ -162,7 +176,7 @@ body:not(.app) :is(#fix,#close){display:none}
     <div class="card"><b style="font-size:16px">다음 세트 풍경</b>
       <div class="routes scenes" id="routes" role="group" aria-label="다음 세트 풍경"></div></div>
     <p class="note" id="tip" style="font-size:15px"></p>
-    <div class="two three"><button id="stop">중지</button><button id="lpause">일시정지</button><button id="more">15초 더</button><button class="main" id="skip">바로 시작</button></div>
+    <div class="two act"><button class="ic" id="stop" aria-label="중지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="15" rx="2.600" fill="currentColor"/></svg></button><button class="ic pz" id="lpause" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.200v13.600a1.300 1.300 0 0 0 2 1.100l10.600-6.800a1.300 1.300 0 0 0 0-2.200L9 4.100a1.300 1.300 0 0 0-2 1.100Z" fill="currentColor"/></svg></button><button id="more">15초 더</button><button class="main" id="skip">바로 시작</button></div>
   </div>
 </div>
 <div class="hud" id="end" hidden><h1 id="endh"></h1><p id="sum"></p><div class="two"><button id="again">한 번 더</button><button class="main" data-hill>다른 산 고르기</button></div></div>
@@ -170,7 +184,7 @@ body:not(.app) :is(#fix,#close){display:none}
 <div class="veil" id="sound" role="dialog" aria-label="소리 설정" hidden><div class="sheet"><h2>소리</h2>
   <b>스쿼트할 때</b><div class="seg four"><button data-o="rep:mel">멜로디</button><button data-o="rep:call">구호</button><button data-o="rep:num">숫자</button><button data-o="rep:off">끔</button></div>
   <p id="novoice" hidden>이 기기에 한국어 목소리가 없어 멜로디로 나와요.</p>
-  <b>바람 소리</b><div class="seg duo"><button data-o="wind:1">켬</button><button data-o="wind:0">끔</button></div>
+  <b class="vh">바람 소리<span id="volt"></span></b><label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/></svg><input type="range" id="vol" min="0" max="100" step="5" aria-label="바람 소리 크기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></label>
   <button class="main" id="sclose">닫기</button></div></div>
 <div class="veil" id="ask" role="dialog" aria-label="운동 중지" hidden><div class="sheet"><h2>여기서 그만할까요?</h2><p id="sofar"></p><div class="two"><button id="quit">중지하기</button><button class="main" id="keep">계속하기</button></div></div></div>
 <div id="lost" role="status" hidden>워치 소식을 기다리는 중이에요</div>

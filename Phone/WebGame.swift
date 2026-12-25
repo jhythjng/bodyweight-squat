@@ -150,7 +150,9 @@ final class WebGame: NSObject, ObservableObject {
     // MARK: 화면에서
 
     private struct Prefs: Codable {
-        var wind = 1, rep = "mel"
+        /// 둘레 소리의 크기, 0부터 100까지. 크기를 고를 수 없던 때의 기록에는 켬과 끔(wind)만 있다.
+        var vol, wind: Int?
+        var rep = "mel"
         var theme = 0, hero = 0, course = 0, level = 1
         var zones: [Double]?
     }
@@ -187,7 +189,11 @@ final class WebGame: NSObject, ObservableObject {
         if let key = message.sound, let text = message.data, let sound = Data(base64Encoded: text) { live.sounds.learn(key, sound) }
         if let key = message.play { live.sounds.play(key, volume: message.volume ?? 1) }
         if let words = message.say { live.sounds.say(words, rate: 1.15) }
-        if let wind = message.wind { live.sounds.blow(wind) }
+        if let wind = message.wind {
+            // 운동 전에도 소리 크기를 들으며 고를 수 있게 한다.
+            if wind > 0, live.stage == .none { live.sounds.start() }
+            live.sounds.blow(wind)
+        }
         if let isPaused = message.pause { live.setPaused(isPaused) }
         if let change = message.fix, abs(change) == 1 { live.adjust(change) }
         if message.more != nil { live.extendRest(15) }

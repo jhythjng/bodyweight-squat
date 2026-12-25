@@ -372,7 +372,8 @@ final class FakeWatch {
 
     func handle(_ command: Command) {
         _ = coach?.handle(command, Date())
-        if case .keep = command.action { coach = nil }
+        // 앞 운동을 버리라는 신호가 늦게 와도 새 운동은 그대로 둔다.
+        if case .keep = command.action, coach?.flow.phase == .finished { coach = nil }
     }
 }
 #endif

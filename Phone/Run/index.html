@@ -63,7 +63,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:active{tra
 #restc .pulse svg.hb{width:36px;height:33px}#restc .pulse b{font-size:38px;min-width:70px}.zone em{display:block;font-size:16px;line-height:1.3}.zone span{font-size:14px!important;color:var(--quiet)!important}#hillc{height:40px;margin-top:6px}.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--quiet);margin-top:3px}
 #rest .card{padding:11px 14px}.ct{font-size:16px}.note{font-size:15px;text-align:center;background:var(--panel);border-radius:12px;padding:6px 8px}
 .scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#routes{margin-top:7px}.scenes button{background:none;padding:0;min-height:0;border-radius:14px;font-size:14px;font-weight:600;white-space:nowrap;letter-spacing:-.03em;color:var(--quiet)}.scenes svg{display:block;width:100%;height:46px;border-radius:14px}.scenes span{display:block;padding:4px 0 0}.scenes [aria-pressed=true]{color:var(--go);font-weight:800}.scenes [aria-pressed=true] svg{outline:3px solid var(--go);outline-offset:-1px}
-.four{grid-template-columns:.8fr 1fr 1fr 1.15fr;gap:6px}.four button,.four .main{font-size:16px;padding:0;white-space:nowrap;letter-spacing:-.03em}
 .veil .sheet b{font-size:16px;text-align:left}.sheet .seg{background:#1f386e}.quad{grid-template-columns:repeat(4,1fr)}.duo{grid-template-columns:1fr 1fr}
 .sky #sndp{position:absolute;z-index:4;right:12px;top:12px;padding:0 14px;font-size:14px}#bar .lo{height:14px;background:#ff7b5c}.key{gap:12px}.key .k3::before{background:#ff7b5c}#title{inset:43% 0 auto}#title.low{top:59%}#rail{transition:opacity .15s}
 /* 앱 안에서 */
@@ -71,16 +70,29 @@ body:not(.app) :is(#plus,#close){display:none}
 .app :is(#go,.tries,#end){display:none!important}
 .app #phone{max-width:none;max-height:none;margin:0;border-radius:0}
 .app .hud{padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
-.app .gorow{grid-template-columns:1fr 1fr}.app .gorow :is(#minus,#plus){font-size:17px;min-height:52px}
 .app #rail{top:37%;height:21%}
 .app #sign{top:calc(172px + max(14px,env(safe-area-inset-top)))}
 .app .sky h1{top:calc(max(12px,env(safe-area-inset-top)) + 48px)}
-.app .sky :is(#sndp,#close){top:max(12px,env(safe-area-inset-top))}.sky #close{position:absolute;z-index:4;left:12px;top:12px;padding:0 14px;font-size:14px}
 .app .sheet{padding-bottom:max(16px,env(safe-area-inset-bottom))}
 #wait{z-index:5;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(4,12,36,.82)}
 #wait strong{font-size:120px;line-height:1;font-weight:800}#wait strong:empty{display:none}#wait p{font-size:20px;font-weight:700;line-height:1.5;white-space:pre-line}
 #wait button{background:#2a4681;font-size:18px;font-weight:800;min-height:56px;padding:0 32px;margin-top:14px}
 #lost{position:absolute;z-index:4;left:50%;top:26%;transform:translateX(-50%);background:#fff;color:#10244f;font-size:15px;font-weight:800;border-radius:14px;padding:9px 14px;white-space:nowrap}
+/* 단추 크기: 기호 단추는 48, 누르는 큰 단추는 모두 56, 고르는 작은 단추는 44 */
+.ic{flex:none;width:48px;height:48px;min-height:48px;padding:0!important;display:grid;place-items:center;background:var(--panel);border-radius:16px}.ic svg{width:22px;height:22px;display:block}
+.pz svg:last-child,.pz.on svg:first-child{display:none}.pz.on svg:last-child{display:block}
+.main,.two button,.two .main,#leave,#go,#minus,#plus,#pick .main{min-height:56px;height:56px;border-radius:18px;font-size:18px;font-weight:800;line-height:1.2}
+.two{grid-template-columns:1fr 1fr;gap:8px}.two.act{grid-template-columns:56px 56px 1fr 1fr}.two.act button{font-size:17px!important;letter-spacing:-.02em;padding:0 4px}.two.act .ic{width:56px;height:56px;border-radius:18px}.act .ic svg{width:24px;height:24px}
+.sky .ic{position:absolute;z-index:4;top:max(12px,env(safe-area-inset-top));right:12px}.sky :is(#sndp,#close){width:48px;top:max(12px,env(safe-area-inset-top))}.sky #close{right:auto;left:12px}
+.top{gap:8px}#pausei{width:48px}.gorow{grid-template-columns:1fr 1.7fr}
+/* 소리 크기 막대 */
+.vh{display:flex;justify-content:space-between;align-items:baseline}.vh span{font-size:15px;color:var(--go);font-variant-numeric:tabular-nums}
+.vol{display:grid;grid-template-columns:24px 1fr 24px;gap:12px;align-items:center;background:#1f386e;border-radius:16px;padding:0 14px;height:56px;margin-bottom:6px}.vol svg{width:24px;height:24px;color:var(--quiet)}
+#vol{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none;outline-offset:2px}
+#vol::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--go) var(--v,50%),#0e2148 var(--v,50%))}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#vol::-moz-range-track{height:8px;border-radius:4px;background:#0e2148}#vol::-moz-range-progress{height:8px;border-radius:4px;background:var(--go)}#vol::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
+.app .gorow{grid-template-columns:1fr 1fr}
 </style>
 </head>
 <body>
@@ -89,7 +101,7 @@ body:not(.app) :is(#plus,#close){display:none}
 <div id="say" hidden></div><div id="who" hidden>지난번의 나</div>
 <div id="sign" hidden><small id="sk"></small><b id="sn"></b><span id="sx"></span></div>
 <div class="hud" id="ride" hidden>
-  <div class="top"><div class="tt"><b id="where"></b><span id="setn"></span></div><button id="snd">소리</button><button id="pausei" aria-label="일시정지">Ⅱ</button><button id="quit">중지</button></div>
+  <div class="top"><div class="tt"><b id="where"></b><span id="setn"></span></div><button class="ic" id="snd" aria-label="소리 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button><button class="ic pz" id="pausei" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.200v13.600a1.300 1.300 0 0 0 2 1.100l10.600-6.800a1.300 1.300 0 0 0 0-2.200L9 4.100a1.300 1.300 0 0 0-2 1.100Z" fill="currentColor"/></svg></button><button class="ic" id="quit" aria-label="중지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="15" rx="2.600" fill="currentColor"/></svg></button></div>
   <div id="dots" aria-hidden="true"></div>
   <div class="count"><strong id="n">0</strong><span id="left"></span></div>
   <div id="vs"></div>
@@ -106,12 +118,12 @@ body:not(.app) :is(#plus,#close){display:none}
     <div class="card" id="restc"><div class="pulse"><svg class="hb" viewBox="0 0 24 22" aria-hidden="true"><path fill="currentColor" d="M12 21.300C5.200 15.800 1 12 1 7.200 1 3.700 3.700 1 7 1c2 0 3.900 1 5 2.600C13.100 2 15 1 17 1c3.300 0 6 2.700 6 6.200 0 4.800-4.200 8.600-11 14.100z"/></svg><b id="rhr"></b><div class="zone"><em id="rs"></em><span id="drop"></span></div></div><div class="hill" id="hillc" aria-hidden="true"></div><div class="ends" aria-hidden="true"><span id="lhr0"></span><span id="lhr1"></span></div></div>
     <div class="card"><b class="ct">다음 세트 풍경</b><div class="scenes" id="routes" role="group" aria-label="다음 세트 풍경"></div></div>
     <p class="note" id="nextl"></p>
-    <div class="two four"><button id="stop">중지</button><button id="lpause">일시정지</button><button id="more">15초 더</button><button class="main" id="skip">바로 출발</button></div>
+    <div class="two act"><button class="ic" id="stop" aria-label="중지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="15" rx="2.600" fill="currentColor"/></svg></button><button class="ic pz" id="lpause" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.6" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.200v13.600a1.300 1.300 0 0 0 2 1.100l10.600-6.800a1.300 1.300 0 0 0 0-2.200L9 4.100a1.300 1.300 0 0 0-2 1.100Z" fill="currentColor"/></svg></button><button id="more">15초 더</button><button class="main" id="skip">바로 출발</button></div>
   </div>
 </div>
 <div class="hud" id="end" hidden><h2 id="endh"></h2><p id="beat"></p><div id="sum"></div><div class="two"><button id="exit">코스 고르기</button><button class="main" id="again">한 번 더</button></div></div>
 <div class="hud" id="pick" hidden>
-  <div class="sky"><button id="close">닫기</button><button id="sndp" aria-label="소리 설정">소리</button><h1>어디를 달릴까요?</h1><div id="world"></div></div>
+  <div class="sky"><button class="ic" id="close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button class="ic" id="sndp" aria-label="소리 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button><h1>어디를 달릴까요?</h1><div id="world"></div></div>
   <div id="names" aria-hidden="true"></div>
   <p class="line"><b id="cname"></b><span id="csay"></span></p>
   <div class="seg" id="levels" role="group" aria-label="난이도"></div>
@@ -121,7 +133,7 @@ body:not(.app) :is(#plus,#close){display:none}
   <button class="main" id="start">출발</button>
 </div>
 <div id="ask" role="dialog" aria-modal="true" aria-labelledby="askh" hidden><div class="sheet"><h2 id="askh">여기서 끝낼까요?</h2><p id="askp"></p><button class="main" id="stay"></button><button id="leave">운동 끝내기</button></div></div>
-<div class="veil" id="sound" role="dialog" aria-label="소리 설정" hidden><div class="sheet"><h2>소리</h2><b>스쿼트할 때</b><div class="seg quad"><button data-o="rep:mel">멜로디</button><button data-o="rep:call">구호</button><button data-o="rep:num">숫자</button><button data-o="rep:off">끔</button></div><p id="novoice" hidden>이 기기에 한국어 목소리가 없어 멜로디로 나와요.</p><b>둘레 소리</b><div class="seg duo"><button data-o="amb:1">켬</button><button data-o="amb:0">끔</button></div><button class="main" id="sclose">닫기</button></div></div>
+<div class="veil" id="sound" role="dialog" aria-label="소리 설정" hidden><div class="sheet"><h2>소리</h2><b>스쿼트할 때</b><div class="seg quad"><button data-o="rep:mel">멜로디</button><button data-o="rep:call">구호</button><button data-o="rep:num">숫자</button><button data-o="rep:off">끔</button></div><p id="novoice" hidden>이 기기에 한국어 목소리가 없어 멜로디로 나와요.</p><b class="vh">바람과 둘레 소리<span id="volt"></span></b><label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/></svg><input type="range" id="vol" min="0" max="100" step="5" aria-label="바람과 둘레 소리 크기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></label><button class="main" id="sclose">닫기</button></div></div>
 <div id="title" role="status"></div>
 <div id="lost" role="status" hidden>워치 소식을 기다리는 중이에요</div>
 <div class="veil" id="wait" role="status" hidden><strong id="wn"></strong><p id="wt"></p><button id="wcancel">그만두기</button></div>

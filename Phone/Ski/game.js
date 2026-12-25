@@ -456,9 +456,9 @@ const stopNow=()=>C.stops.filter(p=>p[0]<=S.total+.01).length-1,zone=()=>C.stops
 function hang(kind,i){const p=C.stops[i],n=C.stops[i+1];S.sign={t:0,kind,name:p[1],alt:kind!=='다음 장소'&&p[2]?`해발 ${comma(p[2])}m`:'',next:kind==='다음 장소'?`${comma(p[0]*METER-S.total*METER)}m 앞`:n?`다음 ${n[1]} ${comma((n[0]-S.total)*METER)}m`:''}}
 let S;
 const comma=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,',');
-function reset(){V0=1e9;FLAT=null;camp.visible=false;S=null;$('title').classList.remove('on');marker.visible=false;S={mode:'ride',tempo:[],tsum:0,tcnt:0,sign:null,stop0:0,paused:false,slope:1,rep:0,total:0,route:THEME,next:0,restAll:30,campT:0,extra:0,lodge:false,t:0,d:20,dist:0,v:10,boost:0,strike:9,tuck:0,h:0,vy:0,air:null,ramp:null,queue:null,ring:null,aval:0,night:0,hr:112,shake:0,show:0,lastRep:-9,gap:0,rhythm:0,auto:false,autoT:0,wait:0,rest:0,hr0:150,titleT:0,shot:'chase',shotT:0,intro:2.6,end:0,town:false,near:0,sayT:0};terrain(S.d,true);$('auto').setAttribute('aria-pressed',false)}
+function reset(){V0=1e9;FLAT=null;camp.visible=false;S=null;$('title').classList.remove('on');marker.visible=false;S={mode:'ride',dash:9,side:1,pull:0,tempo:[],tsum:0,tcnt:0,sign:null,stop0:0,paused:false,slope:1,rep:0,total:0,route:THEME,next:0,restAll:30,campT:0,extra:0,lodge:false,t:0,d:20,dist:0,v:10,boost:0,strike:9,tuck:0,h:0,vy:0,air:null,ramp:null,queue:null,ring:null,aval:0,night:0,hr:112,shake:0,show:0,lastRep:-9,gap:0,rhythm:0,auto:false,autoT:0,wait:0,rest:0,hr0:150,titleT:0,shot:'chase',shotT:0,intro:2.6,end:0,town:false,near:0,sayT:0};terrain(S.d,true);$('auto').setAttribute('aria-pressed',false)}
 /* ---------- 소리 ---------- */
-let ac,wind,bus={},hiss;const opt={wind:1,rep:'mel'};
+let ac,wind,bus={},hiss;const opt={wind:1,vol:50,rep:'mel'};
 const hz=n=>440*pow(2,(n-69)/12);
 // 산마다 다른 스쿼트 멜로디: 으뜸음과 음계
 const SONG=[60,62,57,65,59].map((root,i)=>({root,scale:i===2?[0,3,5,7,10]:[0,2,4,7,9]}));
@@ -478,13 +478,20 @@ function speak(s){if(APP){post({say:s});return true}const v=korean();if(!v)retur
 const snd={rep(n=S.rep,left=99){if(!ac||opt.rep==='off')return;const g=SONG[COURSES.indexOf(C)],t=ac.currentTime,F=bus.fx,i=(max(1,n)-1)%10,f=hz(g.root+12+g.scale[i%5]+12*floor(i/5));
   let said=false;if(opt.rep==='num')said=speak(NUM(n));if(opt.rep==='call')said=speak(left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);
   const v=said?.3:1;puffs(F,t,.34,.13,900,3200);note(F,120,t,.14,.2,'sine',52);note(F,f,t+.03,.55,.15*v,'sine');note(F,f*4,t+.03,.09,.05*v,'sine');note(F,f*1.5,t+.1,.5,.06*v,'sine')},
+ dash(){if(!ac)return;const t=ac.currentTime;puffs(bus.fx,t+.12,.3,.09,2600,1500);puffs(bus.fx,t+.22,1.3,.11,380,1300)},
  gate(){[7,12,16].forEach((n,i)=>tone(hz(SONG[COURSES.indexOf(C)].root+12+n),i*.05,.3,.06,'sine'))},jump(){if(ac)puffs(bus.fx,ac.currentTime,.9,.16,500,4200);[0,4,7,12].forEach((n,i)=>tone(hz(SONG[COURSES.indexOf(C)].root+12+n),.08+i*.08,.45,.08,'sine'))},land(){tone(130,0,.3,.3,'sine',45);if(ac)puffs(bus.fx,ac.currentTime,.5,.22,1800,400)},
  legend(){[0,4,7,12,16,19,24].forEach((n,i)=>{const f=hz(SONG[COURSES.indexOf(C)].root+7+n);tone(f,i*.17,1.4,.07,'sine');tone(f/2,i*.17,1.4,.045,'triangle')})},boom(){tone(90,0,.7,.14,'sine',35)},bell(){tone(1319,0,.9,.06,'sine');tone(880,.14,.9,.05,'sine')},rumble(){tone(60,0,2.5,.2,'triangle',32);if(ac)puffs(bus.fx,ac.currentTime,3.5,.16,220,90,'lowpass')}};
 function title(s,t=1.5){$('title').textContent=s;$('title').classList.add('on');S.titleT=t}
 function say(s,t=.8){$('say').textContent=s;S.sayT=t}
 const GRUNT=['읏차!','으랏차!','영차!','쿵!','허잇!'],TRICKS=['스키 잡기!','한 바퀴 회전!','공중제비!','공중 스쿼트!'];
-function squat(){if(S.mode!=='ride'||S.paused||S.rep>=need())return;S.intro=0;S.rep++;S.total++;S.strike=0;snd.rep(S.rep,need()-S.rep);say(GRUNT[S.total%5]+' +'+METER+'m',1);{const i=stopNow();if(i>S.stop0&&S.total<TOTAL){S.stop0=i;hang('지금 여기',i)}}
- const gap=S.t-S.lastRep;S.rhythm=S.gap&&abs(gap-S.gap)<.7&&gap<7?S.rhythm+1:0;S.gap=gap<9?gap:0;if(S.gap){S.tempo.push(gap);S.tsum+=gap;S.tcnt++}S.lastRep=S.t;S.boost=min(18,S.boost+8+(S.rhythm>1?2:0));S.hr=min(158,S.hr+2.2);
+/* 밀고 미끄러지기: 한 개를 하면 폴을 앞에 짚고, 폴과 한쪽 스키로 눈을 밀어 부드럽게 빨라진 뒤 낮은 자세로 미끄러진다.
+   미는 발은 왼쪽, 오른쪽 번갈아 바뀐다. */
+const DASH=['쭉!','슝!','좋아!','시원하다!','달려!'];
+const kick=()=>S.dash<6?ease((S.dash-.12)/.5)*exp(-max(0,S.dash-.62)/.95):0;
+const shove=()=>ease((S.dash-.16)/.26)*(1-ease((S.dash-.5)/.5));   // 스키로 미는 정도
+function dash(){S.dash=0;S.side=-S.side;snd.dash()}
+function squat(){if(S.mode!=='ride'||S.paused||S.rep>=need())return;S.intro=0;S.rep++;S.total++;S.strike=0;snd.rep(S.rep,need()-S.rep);say(DASH[S.total%5]+' +'+METER+'m',1);{const i=stopNow();if(i>S.stop0&&S.total<TOTAL){S.stop0=i;hang('지금 여기',i)}}
+ const gap=S.t-S.lastRep;S.rhythm=S.gap&&abs(gap-S.gap)<.7&&gap<7?S.rhythm+1:0;S.gap=gap<9?gap:0;if(S.gap){S.tempo.push(gap);S.tsum+=gap;S.tcnt++}S.lastRep=S.t;S.boost=min(11,S.boost+4+(S.rhythm>1?2:0));dash();S.hr=min(158,S.hr+2.2);
  const e=$('n');e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');
  if(S.total===TOTAL)launch('legend');else if(S.total===HALF)launch('cliff');else if(S.total===100)launch('big');else if(S.total%10===0)launch('jump');else if(S.total%5===0){S.ring=S.d+S.v*.55;snd.gate()}else if(S.rhythm>=3&&!S.sign&&!S.air&&S.titleT<=0)title('좋은 박자!',.7)}
 function launch(k){if(S.air||S.ramp){S.queue=k;return}S.ramp={k,d:S.d+max(7,S.v*.42)};ramp.visible=true;ramp.scale.set(k==='jump'?1:1.5,k==='jump'?1:1.5,k==='jump'?1:1.3);const d=S.ramp.d,x=path(d)+weave(d);ramp.position.set(x,ground(x,d),-d);ramp.rotation.set(-Math.atan(SLOPE),0,0)}
@@ -508,12 +515,13 @@ function step(dt){
  if(S.stop)return;
  if(S.mode==='camp'){S.rest-=dt;S.campT+=dt;S.hr+=(102-S.hr)*dt*.045*(1-.5*S.near);const h=camp.position;if(random()<dt*14)spark.add(h.x+(random()-.5)*.4,h.y+.6,h.z+1.5,(random()-.5)*.5,1.2+random(),(random()-.5)*.5,.9,-.4);if(random()<dt*3)smoke.add(h.x,h.y+1.2,h.z+1.5,.25,.9,-.1,2,0);if(S.rest<=0&&APP)S.rest=0;else if(S.rest<=0){if(S.hr0-S.hr<20&&S.extra<2)more(true);else fromCamp()}return}
  let k=1;if(S.air&&S.air.k==='legend'&&!still&&S.air.t>.4&&S.air.t<1.5)k=.4;const d=dt*k;S.intro-=dt;S.strike+=dt/.8;S.boost*=exp(-d/3.2);
- const goal=S.end?max(0,1-S.end/2.6):1;S.v=(C.speed+S.boost)*goal;S.d+=S.v*d;S.dist+=S.v*d;S.tuck+=((S.boost>4?1:.2)-S.tuck)*min(1,dt*4);S.hr+=(118-S.hr)*dt*.02;S.shake=max(0,S.shake-dt*1.3);{const full=S.total>=TOTAL||S.mode==='pick'||S.rep>=need(),aim=S.total*METER+(full?0:METER*.8*(1-exp(-max(0,S.strike*.8)/7)));S.show+=(aim-S.show)*(1-exp(-dt*2.2));S.near=S.show/GOAL}
+ const goal=S.end?max(0,1-S.end/2.6):1;S.dash+=d;const kk=kick();S.v=(C.speed+S.boost+(S.air?0:9*kk))*goal;S.pull+=((still?.3:1)*kk-S.pull)*min(1,dt*3.2);S.d+=S.v*d;S.dist+=S.v*d;S.tuck+=((S.boost>4?1:.2)-S.tuck)*min(1,dt*4);S.hr+=(118-S.hr)*dt*.02;S.shake=max(0,S.shake-dt*1.3);{const full=S.total>=TOTAL||S.mode==='pick'||S.rep>=need(),aim=S.total*METER+(full?0:METER*.8*(1-exp(-max(0,S.strike*.8)/7)));S.show+=(aim-S.show)*(1-exp(-dt*2.2));S.near=S.show/GOAL}
  if(S.ramp&&S.d>=S.ramp.d)takeoff(S.ramp.k);if(S.ring&&S.d>=S.ring){S.ring=null;S.boost=min(18,S.boost+6);const h=hero.root.position;for(let i=0;i<40&&!still;i++){const a=i/40*2*PI;stars.add(h.x+cos(a)*1.4,h.y+1.3+sin(a)*1.4,h.z,cos(a)*2,sin(a)*2,-S.v*.8,.7,2)}}
  const old=S.h;if(S.air){const a=S.air;a.t+=d;const p=a.t/a.dur;if(p>=1)land();else{S.h=a.k==='legend'?a.top*pow(sin(PI*p),1.15)+1.2*(1-p):(a.top*4*p*(1-p)+1.2*(1-p));if(a.k==='legend'){S.night=ease((p-.12)/.25);if(p>.45&&!S.town){S.town=true;V0=S.d+S.v*(a.dur-a.t)-46;terrain(S.d,true)}if(p>.42&&S.shot==='rise'){shot('fly');S.snap=true};if(p>.8&&S.shot==='fly')shot('chase');if(p>.24&&random()<dt*2.6)works.fire(hero.root.position);if(!still&&random()<dt*50){const h=hero.root.position;stars.add(h.x+(random()-.5)*.8,h.y+random(),h.z+.6,(random()-.5),random()-.5,2,.9,1)}}}}S.vy=(S.h-old)/max(dt,.001);
  if(S.end){S.end+=dt;if(random()<dt*2)works.fire(hero.root.position);if(S.end>2.2&&S.shot!=='party'){shot('party');S.titleT=.01};if(S.end>5&&S.mode!=='end'){post({over:true});S.mode='end';S.auto=false;$('title').classList.remove('on');$('auto').setAttribute('aria-pressed',false)}}
  if(S.aval>0){S.aval-=dt;if(!still)S.shake=max(S.shake,.13);if(S.aval<3.6&&S.shot==='flee')shot('chase');if(S.aval<=0){title('빠져나왔어요!',1.4);say('휴, 살았다',1.4)}}
- if(!S.air&&S.v>2){const h=hero.root.position,tu=weave(S.d+.5)-weave(S.d-.5),n=still?0:(S.v*4+abs(tu)*160+(S.strike<.6?140:0))*dt;for(let i=0;i<n||random()<n-i;i++){const q=random()<.5?-1:1;(random()<.6?spray:spray2).add(h.x+q*.22,h.y+.05,h.z+.5,-tu*9+(random()-.5)*1.6,.8+random()*(1.4+abs(tu)*6),-S.v*.35,.3+random()*.45);if(i>12)break}}
+ if(!S.air&&S.v>2){const h=hero.root.position,tu=weave(S.d+.5)-weave(S.d-.5),n=still?0:(S.v*4+abs(tu)*160+70*kk)*dt;for(let i=0;i<n||random()<n-i;i++){const q=random()<.5?-1:1;(random()<.6?spray:spray2).add(h.x+q*.22,h.y+.05,h.z+.5,-tu*9+(random()-.5)*1.6,.8+random()*(1.4+abs(tu)*6),-S.v*.35,.3+random()*.45);if(i>12)break}
+  if(!still&&S.dash<1){const m=shove(),q=S.side;for(let i=0;i<m*5;i++)(random()<.6?spray:spray2).add(h.x+q*(.42+random()*.2),h.y+.05,h.z+.35+random()*.4,q*(.8+random()*2.4),.7+random()*1.7,-S.v*.45+random()*2,.3+random()*.4)}}
  if(S.auto&&S.mode==='ride'&&(S.autoT+=dt)>2.4){S.autoT=0;squat()}
  if(S.rep>=need()&&S.total!==TOTAL&&!S.air&&!S.ramp&&!S.ring&&S.aval<=0){S.wait+=dt;if(S.wait>1.8&&(!APP||live.phase==='rest'))toCamp()}
 }
@@ -535,10 +543,15 @@ function pose(dt){
   if(tr===4){const s=ease((p-.18)/.14)*(1-ease((p-.8)/.12));hero.pivot.rotation.set(-1.25*s+q*0,0,sin(t*1.3)*.16*s+ease((p-.5)/.2)*2*PI);Object.assign(o,{c:lerp(.6,.02,s),free:s>.5,feet:[[-.17,.05+fl,.1*s,.5*s],[.17,.05-fl,.1*s,.5*s]],hands:[[lerp(-.6,-.34,s),lerp(.9,1.5,s),-.25*s],[lerp(.6,.3,s),lerp(.9,1.75,s),-.3*s]],nod:.95*s,happy:s>.8,wow:s<.8})}
   o.wind=.9;squash=p<.12?.14*(1-p/.12):0}
  else{let c=lerp(.22,.6,S.tuck),push=0;if(k<1){c=k<.24?lerp(c,1,ease(k/.24)):k<.5?lerp(1,-.05,ease((k-.24)/.26)):lerp(-.05,c,ease((k-.5)/.5));push=sin(unit((k-.18)/.62)*PI);o.hop=.14*sin(unit((k-.36)/.3)*PI);o.effort=k<.45;squash=k<.24?-.14*sin(k/.24*PI/2):k<.55?.1*sin((k-.24)/.31*PI):0}
-  const w=S.tuck,s=S.d*.37;o.c=c;o.feet=[[-.2,o.hop||0,-.06*sin(s)],[.2,o.hop||0,.06*sin(s)]];o.hands=[-1,1].map(q=>[q*lerp(lerp(.56,.3,w),.5,push),lerp(lerp(.92,.62,w),.55,push)-c*.05,lerp(lerp(-.42,-.62,w),.34,push)]);o.pole=lerp(-1.05,-.5,1-w)*(1-push)-.9*push;o.poleOut=.16;o.twist=-yaw*.5;o.tilt=-yaw*.35;
+  const w=S.tuck,s=S.d*.37;
+  {const u=S.dash,reach=ease(u/.2)*(1-ease((u-.16)/.26)),back=ease((u-.18)/.3)*(1-ease((u-.72)/.7)),m=shove(),low=ease((u-.45)/.5)*(1-ease((u-1.5)/1.2));
+   push=back;c=lerp(.52,.64,w)-.06*reach+.14*low;o.hop=0;o.effort=u>.12&&u<.55;o.happy=u>.7&&u<1.5;o.bend=-.12*back-.06*low;squash=0;S.lean=[reach,back,m]}
+  o.c=c;o.feet=[[-.2,o.hop||0,-.06*sin(s)],[.2,o.hop||0,.06*sin(s)]];o.hands=[-1,1].map(q=>[q*lerp(lerp(.56,.3,w),.5,push),lerp(lerp(.92,.62,w),.55,push)-c*.05,lerp(lerp(-.42,-.62,w),.34,push)]);o.pole=lerp(-1.05,-.5,1-w)*(1-push)-.9*push;o.poleOut=.16;if(S.lean){const[a,b,m]=S.lean,q=S.side,k=q>0?1:0;o.hands=o.hands.map(([x,y,z],i)=>[lerp(lerp(x,(i*2-1)*.34,a),(i*2-1)*.5,b),lerp(lerp(y,.98,a),.66,b),lerp(lerp(z,-.72,a),.46,b)]);o.pole=lerp(lerp(o.pole,-.12,a),-1.2,b);
+   const f=o.feet[k],g=o.feet[1-k];f[0]+=q*.27*m;f[2]+=.3*m;f[3]=0;f[1]-=.05*m;f[4]=-q*.36*m;f[5]=-q*.1*m;g[0]-=q*.03*m;g[2]-=.1*m;hero.pivot.rotation.z=q*.1*m;o.twist+=q*.1*m;o.tilt-=q*.07*m}
   if(S.intro>0){o.look=PI*0;const u=min(1,S.intro*2);o.hands[1]=[.75,1.45+.02*sin(t),-.1];o.hands[1][0]+=.16*sin(t*11)*u;o.happy=1;o.c=.25}
   if(S.aval>0){o.wow=1;o.look=.35*sin(t*5)}}
  hero.in.scale.set(1-squash*.5,1+squash,1-squash*.5);hero.pose(o,t,dt)}
+const C0=()=>C;
 const breath=()=>{const t=S.campT%10;return t<4?{in:true,v:ease(t/4),n:Math.ceil(4-t)}:{in:false,v:1-ease((t-4)/6),n:Math.ceil(10-t)}};
 const tv=V(),tq=V();
 function draw(dt=1/60){
@@ -557,8 +570,8 @@ function draw(dt=1/60){
  if(random()<dt*4)for(const k of['h0','h1','h2']){const m=I[k];if(m.count&&random()<.6){m.getMatrixAt(floor(random()*m.count),M);tv.set(1.2,5.8,-1.2).applyMatrix4(M);if(abs(tv.z-h.z)<90)smoke.add(tv.x,tv.y,tv.z,.3,1,-.1,2.6,0)}}
  // 카메라
  let s=SHOT[S.mode==='ride'&&S.intro>0&&S.shot==='chase'?'intro':S.shot]||SHOT.chase;const r=S.snap?1:1-exp(-dt*(S.shot==='chase'?3.1:4.4));S.snap=false;const orb=S.shot==='party'?sin(S.t*.5)*.5:S.shot==='fly'?S.shotT*.24:S.shot==='camp'?sin(S.t*.16)*.13:0;tv.set(...s[0]);tv.applyAxisAngle(tq.set(0,1,0),orb);if(S.shot==='chase'&&S.town&&!S.end)tv.y+=.5;off.lerp(tv,r);look.lerp(tv.set(...s[1]),r);vo+=(s[3]-vo)*r;
- const C=camping?camp.position:h,wx=camping?0:-(h.x-path(S.d))*.45*(S.shot==='chase'?1:0);cam.position.set(C.x+off.x+wx,C.y+off.y,C.z+off.z);const cd=-cam.position.z,gy=ground(cam.position.x,cd)+.55;if(cam.position.y<gy)cam.position.y=gy;if(S.shake>0&&!still)cam.position.add(tv.set((random()-.5)*.35*S.shake,(random()-.5)*.35*S.shake,0));cam.up.set(0,1,0);cam.lookAt(tv.set(C.x+look.x+wx*.4,C.y+look.y,C.z+look.z));
- cam.fov=(camping?56:62+max(0,SLOPE-.25)*16)+(still||S.shot!=='chase'?0:unit((S.v-11)/16)*13);cam.setViewOffset(W,H,0,H*(vo+(S.shot==='chase'&&H<700?.05:0)),W,H);cam.updateProjectionMatrix();
+ const C=camping?camp.position:h,wx=camping?0:-(h.x-path(S.d))*.45*(S.shot==='chase'?1:0);const pl=S.shot==='chase'&&!camping?S.pull:0;cam.position.set(C.x+off.x+wx,C.y+off.y+pl*.16,C.z+off.z+pl);const cd=-cam.position.z,gy=ground(cam.position.x,cd)+.55;if(cam.position.y<gy)cam.position.y=gy;if(S.shake>0&&!still)cam.position.add(tv.set((random()-.5)*.35*S.shake,(random()-.5)*.35*S.shake,0));cam.up.set(0,1,0);cam.lookAt(tv.set(C.x+look.x+wx*.4,C.y+look.y,C.z+look.z));
+ cam.fov=(camping?56:62+max(0,SLOPE-.25)*16)+(still||S.shot!=='chase'?0:unit((C0().speed+S.boost-11)/16)*7+4*kick());cam.setViewOffset(W,H,0,H*(vo+(S.shot==='chase'&&H<700?.05:0)),W,H);cam.updateProjectionMatrix();
  sky.position.copy(cam.position);far.position.set(cam.position.x*.98,base(S.d)+(S.h>20?0:0),-S.d);const q=ease(S.near);{const st=max(0,SLOPE-.25),z=lerp(600,1450,BIG),zz=z*pow(300/z,S.near);valley.position.set(lerp(-40,-6,q),-zz*(lerp(.172,.206,q)+st*.62),-zz);valley.scale.setScalar(lerp(.85,1.3,q));peaks.position.y=.42*(lerp(-30,-190,BIG)+q*55-st*70)}valley.visible=!S.town;
  fill.position.copy(cam.position).add(tv.set(0,3,0));fill.target.position.copy(h);fill.intensity=lerp(.75,1.15,now.night);sun.target.position.set(h.x,h.y-S.h,h.z-6);sun.position.copy(sun.target.position).addScaledVector(now.dir,60);
  backdrop(h);
@@ -570,6 +583,7 @@ function draw(dt=1/60){
  if(S.mode!=='pick')R.render(scene,cam);hud(h)}
 
 /* ---------- 글자 ---------- */
+const pz=i=>{const e=$(i);e.classList.toggle('on',S.paused);e.setAttribute('aria-label',S.paused?'계속하기':'일시정지')};
 const put=(i,v)=>{const e=$(i);v=String(v);if(e.textContent!==v)e.textContent=v};
 function rail(){$('ticks').innerHTML=C.stops.slice(1).map(([k,n])=>`<i style="top:${k/TOTAL*100}%"></i><b style="top:${k/TOTAL*100}%">${n}</b>`).join('');$('dots').innerHTML='<i><u></u></i>'.repeat(SLOPES);$('cliff').disabled=!HALF}
 const TIPS=['다리를 가볍게 털어 주세요.','물을 한 모금 마셔도 좋아요.','어깨에 힘을 빼 보세요.'];
@@ -618,11 +632,11 @@ function hud(h){board();thump();$('ride').hidden=S.mode!=='ride';$('lift').hidde
  {const on=S.mode==='ride'&&!S.town&&S.shot==='chase'&&!(S.air&&S.h>7)&&S.intro<=0,p=$('pin');p.hidden=!on||signOn();$('far').style.visibility=on?'hidden':'';if(on){tv.copy(valley.position).add(far.position);tv.y+=62*valley.scale.y;tv.project(cam);p.style.left=max(64,min(W-50-$('alt').offsetWidth-p.offsetWidth/2,(tv.x*.5+.5)*W))+'px';p.style.top=max(H*.35,min(H*.5,(-tv.y*.5+.5)*H))+'px';put('pinn',HOME());put('pinm',comma(max(0,GOAL-S.show))+'m');p.style.fontSize=lerp(14,21,S.near)+'px'}$('alt').style.opacity=signOn()?0:1;{const hh=$('rail').offsetHeight;let last=S.near*hh+4;const B=[...document.querySelectorAll('#ticks b')].map(b=>[b,parseFloat(b.style.top)/100*hh]);B.forEach(([b,y],i)=>{const ok=!(signOn()&&y+$('rail').offsetTop<$('sign').offsetTop+138)&&y>last+20&&(i===B.length-1||hh-y>=20);b.style.opacity=ok?1:0;if(ok)last=y})}put('alt','해발 '+comma(lerp(C.top,C.foot,S.near))+'m')}
  {const on=S.mode==='ride'&&!S.town&&S.shot==='chase'&&!(S.air&&S.h>7)&&S.intro<=0,low=$('left').getBoundingClientRect().bottom-$('phone').getBoundingClientRect().top;const pn=$('pin'),used=pn.hidden?[]:[0,14,28].map(k=>[parseFloat(pn.style.left),parseFloat(pn.style.top)-k,pn.offsetWidth/2]);TAGS.forEach((e,i)=>{const g=LD.tag[i];e.hidden=!on||!g||signOn();if(e.hidden)return;if(e.textContent!==g[0])e.textContent=g[0];if(g[4])tv.set(g[1],g[2],g[3]).multiplyScalar(valley.scale.y).add(valley.position).add(far.position);else tv.set(sin(g[1]*deg)*g[2],-250+g[3],-cos(g[1]*deg)*g[2]).multiplyScalar(.42).add(peaks.position).add(far.position);tv.project(cam);let x=(tv.x*.5+.5)*W,y=(-tv.y*.5+.5)*H;const w=e.offsetWidth/2;if(g[4])y-=4;else{y=max(H*.115,104,y-6);if(abs(x-W/2)<62+w&&y<low+4)y=low+e.offsetHeight+3}e.hidden=x<-10||x>W+10;x=max(w+8,min(W-w-8,x));if(used.some(o=>abs(o[0]-x)<o[2]+w+4&&abs(o[1]-y)<20))e.hidden=true;else used.push([x,y,w]);e.style.left=x+'px';e.style.top=y+'px'})}
  const b=$('say');b.hidden=!(S.sayT>0&&S.mode==='ride'&&!(S.air&&S.titleT>0));if(!b.hidden){tv.set(h.x,h.y+2.25,h.z).project(cam);b.style.left=max(70,min(W-70,(tv.x*.5+.5)*W+(S.shot==='chase'?46:0)))+'px';b.style.top=max(H*.27,(-tv.y*.5+.5)*H-18)+'px'}
- if(S.mode==='ride'){put('where',`${C.name} · ${LEVELS[LV].name} · 총 ${S.total}개`);put('slope',`${zone()} · ${S.slope}/${SLOPES}세트`);$('toLift').disabled=S.slope>=SLOPES;put('n',S.total===TOTAL?TOTAL:S.rep);put('left',S.rep<need()?`${need()-S.rep}개 남음`:S.total===TOTAL?'모두 해냈어요!':'세트 완료!');tempo();{const v=Math.round(S.hr),z=ZONE.find(z=>v<z[0]);put('hrn',v);put('hrz',z[1]);$('info').style.setProperty('--z',z[2]);heartHill(zoneAt(v)/100);$('rhr').setAttribute('aria-label',`심박수 ${v}, ${z[1]}`)}put('togo',GOAL-S.show<1?'마을 도착!':comma(GOAL-S.show)+'m');put('tolab',GOAL-S.show<1?'':'마을까지');$('mark').style.top=$('fillr').style.height=S.near*100+'%';document.querySelectorAll('#dots u').forEach((u,i)=>u.style.width=(i+1<S.slope?100:i+1===S.slope?S.rep/need()*100:0)+'%');put('pause',S.paused?'▶':'Ⅱ');$('pause').setAttribute('aria-label',S.paused?'계속하기':'일시정지');if(APP)$('fix').style.visibility=$('pause').style.visibility=$('snd').style.visibility=live.phase==='done'?'hidden':''}
- if(S.mode==='camp'){const b=breath();put('sec',Math.max(0,Math.ceil(S.rest)));put('breath',`${b.in?'들이쉬세요':'내쉬세요'} ${b.n}`);$('ringb').style.transform=`scale(${.55+.45*b.v})`;put('lhr',Math.round(S.hr));{const v=Math.round(S.hr),g=APP?live.calm:S.hr0-20,ok=v<=g;$('rest').style.setProperty('--z',ok?'#5fe08f':ZONE.find(z=>v<z[0])[2]);put('drop',ok?'충분히 쉬었어요':'숨 고르는 중');put('goalt',ok?'출발해도 좋아요':`${v-g} 더 내려가면 돼요`);coolHill(S.hr0>g?(S.hr0-S.hr)/(S.hr0-g):1);put('lhr0','쉬기 시작 '+S.hr0);put('lhr1','목표 '+g)}put('camph',S.lodge?'산장에서 길게 쉬어요':'마시멜로가 익으면 출발');put('tip',S.why?'심박수가 아직 높아서 15초 더 쉬어요.':S.campT<10?`${S.tempo.length?`이번 세트는 1개에 ${(S.tempo.reduce((x,y)=>x+y,0)/S.tempo.length).toFixed(1)}초`:`${comma(S.total*METER)}m 내려왔어요`}. ${HOME()}까지 ${comma(GOAL-S.total*METER)}m`:TIPS[floor(S.campT/10)%3]);put('lpause',S.paused?'계속하기':'일시정지')}
+ if(S.mode==='ride'){put('where',`${C.name} · ${LEVELS[LV].name} · 총 ${S.total}개`);put('slope',`${zone()} · ${S.slope}/${SLOPES}세트`);$('toLift').disabled=S.slope>=SLOPES;put('n',S.total===TOTAL?TOTAL:S.rep);put('left',S.rep<need()?`${need()-S.rep}개 남음`:S.total===TOTAL?'모두 해냈어요!':'세트 완료!');tempo();{const v=Math.round(S.hr),z=ZONE.find(z=>v<z[0]);put('hrn',v);put('hrz',z[1]);$('info').style.setProperty('--z',z[2]);heartHill(zoneAt(v)/100);$('rhr').setAttribute('aria-label',`심박수 ${v}, ${z[1]}`)}put('togo',GOAL-S.show<1?'마을 도착!':comma(GOAL-S.show)+'m');put('tolab',GOAL-S.show<1?'':'마을까지');$('mark').style.top=$('fillr').style.height=S.near*100+'%';document.querySelectorAll('#dots u').forEach((u,i)=>u.style.width=(i+1<S.slope?100:i+1===S.slope?S.rep/need()*100:0)+'%');pz('pause');if(APP)$('fix').style.visibility=$('rstop').style.visibility=$('pause').style.visibility=$('snd').style.visibility=live.phase==='done'?'hidden':''}
+ if(S.mode==='camp'){const b=breath();put('sec',Math.max(0,Math.ceil(S.rest)));put('breath',`${b.in?'들이쉬세요':'내쉬세요'} ${b.n}`);$('ringb').style.transform=`scale(${.55+.45*b.v})`;put('lhr',Math.round(S.hr));{const v=Math.round(S.hr),g=APP?live.calm:S.hr0-20,ok=v<=g;$('rest').style.setProperty('--z',ok?'#5fe08f':ZONE.find(z=>v<z[0])[2]);put('drop',ok?'충분히 쉬었어요':'숨 고르는 중');put('goalt',ok?'출발해도 좋아요':`${v-g} 더 내려가면 돼요`);coolHill(S.hr0>g?(S.hr0-S.hr)/(S.hr0-g):1);put('lhr0','쉬기 시작 '+S.hr0);put('lhr1','목표 '+g)}put('camph',S.lodge?'산장에서 길게 쉬어요':'마시멜로가 익으면 출발');put('tip',S.why?'심박수가 아직 높아서 15초 더 쉬어요.':S.campT<10?`${S.tempo.length?`이번 세트는 1개에 ${(S.tempo.reduce((x,y)=>x+y,0)/S.tempo.length).toFixed(1)}초`:`${comma(S.total*METER)}m 내려왔어요`}. ${HOME()}까지 ${comma(GOAL-S.total*METER)}m`:TIPS[floor(S.campT/10)%3]);pz('lpause')}
  if(APP&&!live.hr){for(const i of['hrn','lhr'])put(i,'–');put('hrz','재는 중');put('drop','심박수를 재는 중');put('goalt','');put('lhr0','');put('lhr1','')}
  if(S.mode==='end'){put('endh',S.stop?'오늘은 여기까지':HOME()+' 도착!');{const w=S.tcnt?` · 1개 평균 ${(S.tsum/S.tcnt).toFixed(1)}초`:'';put('sum',S.stop?`${C.name} ${comma(S.total*METER)}m · 스쿼트 ${S.total}개${w}`:`${C.name} ${comma(GOAL)}m · 스쿼트 ${TOTAL}개${w}`)}}}
-let before=0;function frame(n){const dt=min(.05,(n-before)/1000||0);before=n;if(!window.hold){step(dt);if(APP&&live.hr)S.hr=live.hr;draw(dt);if(APP)appFrame()}if(wind){const v=!opt.wind||S.paused||S.mode!=='ride'?0:.015+unit((S.v-9)/18)*.1+(S.air?.03:0);wind.gain.setTargetAtTime(v,ac.currentTime,.15);wind.f.frequency.setTargetAtTime(500+S.v*45,ac.currentTime,.2)}requestAnimationFrame(frame)}
+let before=0;function frame(n){const dt=min(.05,(n-before)/1000||0);before=n;if(!window.hold){step(dt);if(APP&&live.hr)S.hr=live.hr;draw(dt);if(APP)appFrame()}if(wind){const v=opt.wind*(hear?.075:S.paused||S.mode!=='ride'?0:.015+unit((S.v-9)/18)*.1+(S.air?.03:0));wind.gain.setTargetAtTime(v,ac.currentTime,.15);wind.f.frequency.setTargetAtTime(500+(hear?16:S.v)*45,ac.currentTime,.2)}requestAnimationFrame(frame)}
 $('go').onclick=()=>{audio();S.paused=false;squat()};$('auto').onclick=()=>{audio();S.auto=!S.auto;S.autoT=2;$('auto').setAttribute('aria-pressed',S.auto)};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('routes').onclick=e=>{const b=e.target.closest('[data-r]');if(b)pick(+b.dataset.r)};
 $('toLift').onclick=()=>{audio();if(!S.air&&!S.ramp&&!S.end)toCamp()};$('skip').onclick=()=>{audio();APP?post({skip:true}):fromCamp()};$('pause').onclick=$('lpause').onclick=()=>{S.paused=!S.paused;post({pause:S.paused})};
@@ -655,16 +669,20 @@ $('pick').addEventListener('click',audio);$('range').onclick=e=>{const b=e.targe
 function start(){audio();reset();marks.length=0;S.snap=true;shot('chase');say(hero.k.hi,2.2);monument(S.d+44,LD.peak,comma(C.top)+'m');hang('출발',0)}$('start').onclick=()=>{if(!APP)return start();save();post({start:{course:COURSES.indexOf(C),level:LV,name:C.name,goals:[...Array(SLOPES)].map((_,i)=>min(SIZE,TOTAL-i*SIZE)),rests:rests()}})};
 // 소리 설정, 운동 중지
 function sheet(id){audio();S.held=S.paused;S.paused=true;if(!S.held&&S.mode!=='pick')post({pause:true});$(id).hidden=false;marksOpt()}
-function shut(id){$(id).hidden=true;S.paused=S.held;save();if(!S.held&&S.mode!=='pick')post({pause:false})}
+function shut(id){hear=false;$(id).hidden=true;S.paused=S.held;save();if(!S.held&&S.mode!=='pick')post({pause:false})}
 function marksOpt(){document.querySelectorAll('[data-o]').forEach(b=>{const[k,v]=b.dataset.o.split(':');b.setAttribute('aria-pressed',String(opt[k])===v)});$('novoice').hidden=!!APP||!!korean()||!['call','num'].includes(opt.rep)}
+// 소리 크기: 막대 50이 원래 크기, 100은 약 세 배, 0은 끔. 막대를 움직이는 동안은 멈춰 있어도 들려준다
+let hear=false;function volume(v){opt.vol=max(0,min(100,v));opt.wind=pow(opt.vol/50,1.5);const e=$('vol');e.value=opt.vol;e.style.setProperty('--v',opt.vol+'%');e.setAttribute('aria-valuetext',opt.vol?opt.vol+'퍼센트':'끔');$('volt').textContent=opt.vol?opt.vol+'%':'끔'}
+$('vol').oninput=()=>{audio();hear=true;volume(+$('vol').value)};
+volume(50);
 $('snd').onclick=$('sndp').onclick=()=>sheet('sound');$('sclose').onclick=()=>shut('sound');
 $('sound').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;audio();const[k,v]=b.dataset.o.split(':');opt[k]=k==='rep'?v:+v;marksOpt();if(k==='rep')snd.rep(3)};
 $('stop').onclick=$('rstop').onclick=()=>{$('sofar').textContent=`지금까지 스쿼트 ${S.total}개, ${comma(S.total*METER)}m 내려왔어요.`;sheet('ask')};$('keep').onclick=()=>{S.held=false;shut('ask')};
 $('quit').onclick=()=>{if(APP){$('ask').hidden=true;return post({stop:true})}$('ask').hidden=true;S.paused=false;S.stop=true;S.auto=false;S.mode='end';snd.bell()};
 $('again').onclick=start;
 /* ---------- 앱과 잇기 ---------- */
-function save(){post({prefs:{wind:opt.wind,rep:opt.rep,theme:THEME,hero:heroes.indexOf(hero),course:COURSES.indexOf(C),level:LV}})}
-function prefs(p){if(['mel','call','num','off'].includes(p.rep))opt.rep=p.rep;opt.wind=p.wind?1:0;if(THEMES[p.theme])theme(p.theme);if(heroes[p.hero])choose(p.hero);if(p.zones)ZONE.forEach((z,i)=>{if(i<3)z[0]=p.zones[i+1]});if(COURSES[p.course]&&LEVELS[p.level])show(p.course,p.level)}
+function save(){post({prefs:{vol:opt.vol,rep:opt.rep,theme:THEME,hero:heroes.indexOf(hero),course:COURSES.indexOf(C),level:LV}})}
+function prefs(p){if(['mel','call','num','off'].includes(p.rep))opt.rep=p.rep;volume(p.vol>=0?p.vol:p.wind===0?0:50);if(THEMES[p.theme])theme(p.theme);if(heroes[p.hero])choose(p.hero);if(p.zones)ZONE.forEach((z,i)=>{if(i<3)z[0]=p.zones[i+1]});if(COURSES[p.course]&&LEVELS[p.level])show(p.course,p.level)}
 // 개수를 앱에 맞춘다. 연결이 끊겼다 돌아와 여러 개가 늘면 마지막 하나만 움직인다.
 function count(n){n=max(0,min(need(),n));if(S.mode!=='ride')return;if(S.rep>n){S.total-=S.rep-n;S.rep=n;S.stop0=stopNow();return}
  if(n-S.rep>1){S.total+=n-1-S.rep;S.rep=n-1;S.stop0=stopNow();S.lastRep=-99}if(S.rep<n){const p=S.paused;S.paused=false;squat();S.paused=p}}
@@ -681,19 +699,21 @@ function sync(m){live=m;const busy=m.phase==='connect'||m.phase==='ready';$('wai
 // 소리는 앱이 낸다. 무음 스위치와 상관없이 들리고, 듣던 음악도 끊기지 않는다. 여기서는 소리를 미리 만들어 건네준다.
 let level=0,levelAt=0,frames=0,since=0;
 function ease60(t){if(S.mode==='pick'||document.hidden||t-since>4000){frames=0;since=t;return}frames++;if(t-since>3000){if(frames/3<52&&sharp>1.5){sharp=max(1.5,sharp-.4);fit()}frames=0;since=t}}
-function appFrame(){ease60(performance.now());const v=!opt.wind||S.paused||S.mode!=='ride'?0:(.015+unit((S.v-9)/18)*.1+(S.air?.03:0))/.145,t=performance.now();if(t-levelAt>120&&(abs(v-level)>.02||!v&&level)){level=v;levelAt=t;post({wind:v})}}
+// 앱의 소리 크기는 1까지라, 막대 100에 맞춰 크게 만들어 두고 줄여서 낸다
+const LOUD=pow(2,1.5);
+function appFrame(){ease60(performance.now());const v=opt.wind*(hear?.52:S.paused||S.mode!=='ride'?0:(.015+unit((S.v-9)/18)*.1+(S.air?.03:0))/.145)/LOUD,t=performance.now();if(t-levelAt>120&&(abs(v-level)>.02||!v&&level)){level=v;levelAt=t;post({wind:v})}}
 if(APP){
- const made=new Set(),raw={...snd},LONG={gate:.6,jump:1.2,land:.8,legend:2.8,boom:.9,bell:1.3,rumble:3.7};
+ const made=new Set(),raw={...snd},LONG={dash:1.7,gate:.6,jump:1.2,land:.8,legend:2.8,boom:.9,bell:1.3,rumble:3.7};
  async function bake(key,seconds,play){if(made.has(key))return;made.add(key);const o=new OfflineAudioContext(1,Math.ceil(44100*seconds),44100),keep=opt.rep;boot(o);opt.rep='mel';play(o);opt.rep=keep;ac=wind=null;
   const d=(await o.startRendering()).getChannelData(0),b=new Uint8Array(d.length*2),w=new DataView(b.buffer);d.forEach((x,i)=>w.setInt16(i*2,max(-1,min(1,x))*32767,true));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));post({sound:key,data:btoa(s)})}
  const name=k=>COURSES.indexOf(C)+k,bakes=async()=>{const now=C;for(let i=1;i<=10&&C===now;i++)await bake(name('rep'+i),.75,()=>raw.rep(i));for(const k in LONG)if(C===now)await bake(name(k),LONG[k],()=>raw[k]())};
  for(const k in LONG)snd[k]=()=>post({play:name(k)});
  snd.rep=(n=S.rep,left=99)=>{if(opt.rep==='off')return;const told=opt.rep!=='mel';if(told)speak(opt.rep==='num'?NUM(n):left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);post({play:name('rep'+((max(1,n)-1)%10+1)),volume:told?.4:1})};
  const pickHill=show;show=function(c,l){pickHill(c,l);clearTimeout(bakes.t);bakes.t=setTimeout(bakes,350)};
- bake('wind',4,()=>{wind.gain.value=.145});
+ bake('wind',4,()=>{wind.gain.value=.145*LOUD});
  $('close').onclick=()=>{save();post({close:true})};$('wcancel').onclick=()=>post({cancel:true});$('minus').onclick=()=>post({fix:-1});$('plus').onclick=()=>post({fix:1});
 }
 setup(1,1);fit();theme(0);home();S.snap=true;choose(0);$('load').hidden=true;requestAnimationFrame(frame);
-window.ski={sync,prefs,opt,boot,snd,theme,MOOD,get wind(){return wind},get bus(){return bus},SHOT,show,home,start,rests,more,get S(){return S},step,draw,go,squat,toCamp,fromCamp,pick,choose,fit,reset,R,adv(t){for(let i=0;i<t*60;i++)step(1/60);for(let i=0;i<50;i++)draw(1/60)},play(t){for(let i=0;i<t*60;i++){step(1/60);draw(1/60)}}};
+window.ski={get hear(){return hear},sync,prefs,opt,boot,snd,theme,MOOD,get wind(){return wind},get bus(){return bus},SHOT,show,home,start,rests,more,get S(){return S},step,draw,go,squat,toCamp,fromCamp,pick,choose,fit,reset,R,adv(t){for(let i=0;i<t*60;i++)step(1/60);for(let i=0;i<50;i++)draw(1/60)},play(t){for(let i=0;i<t*60;i++){step(1/60);draw(1/60)}}};
 }
 window.webkit?.messageHandlers?.ski?.postMessage({ready:true});
