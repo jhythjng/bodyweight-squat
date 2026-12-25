@@ -35,8 +35,12 @@ struct RootView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize()
-                Button("진동 시험") { trainer.testHaptic() }
-                    .font(.system(size: 17, weight: .semibold))
+                Button { trainer.nextStrength() } label: {
+                    VStack(spacing: 0) {
+                        Text("진동 \(trainer.strength.name)").font(.system(size: 17, weight: .semibold))
+                        Text("눌러서 바꾸기").font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                    }
+                }
             }
         }
         .clockRow { TopLabel(text: "스쿼트", color: .accent("sky")) }

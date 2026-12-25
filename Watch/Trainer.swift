@@ -120,8 +120,7 @@ final class Trainer: ObservableObject {
     private func react(_ event: WorkoutFlow.Event?) {
         switch event {
         case .setStarted: play(.start)
-        // 움직이는 손목에서는 약한 진동(.click)이 느껴지지 않아 가장 뚜렷한 것을 쓴다.
-        case .counted: play(.notification)
+        case .counted: play(strength.haptic)
         case .setFinished: play(.success)
         case .workoutFinished:
             if coach?.result != nil { play(.success) }
@@ -137,8 +136,23 @@ final class Trainer: ObservableObject {
         WKInterfaceDevice.current().play(haptic)
     }
 
-    /// 한 개를 셀 때와 같은 진동을 시험한다.
-    func testHaptic() { play(.notification) }
+    /// 한 개를 셀 때의 진동. 워치에서 느껴 보고 고른다.
+    enum Strength: Int, CaseIterable {
+        case weak, soft, medium, strong
+
+        var name: String { ["약하게", "조금 약하게", "보통", "세게"][rawValue] }
+        var haptic: WKHapticType { [.click, .directionUp, .start, .notification][rawValue] }
+    }
+
+    @Published private(set) var strength = UserDefaults.standard.object(forKey: "strength")
+        .flatMap { $0 as? Int }.flatMap(Strength.init(rawValue:)) ?? .medium
+
+    /// 다음 세기로 바꾸고 바로 울려 본다.
+    func nextStrength() {
+        strength = Strength(rawValue: (strength.rawValue + 1) % Strength.allCases.count) ?? .medium
+        UserDefaults.standard.set(strength.rawValue, forKey: "strength")
+        play(strength.haptic)
+    }
 
     private func report() {
         guard let snapshot = coach?.snapshot(Date()), let data = try? JSONEncoder().encode(snapshot) else { return }

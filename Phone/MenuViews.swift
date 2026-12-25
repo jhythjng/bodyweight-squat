@@ -349,7 +349,7 @@ struct SettingsView: View {
                 toggle("운동 중 화면 켜 두기", $library.settings.staysAwake)
             }
             .card(18, 4)
-            Text("워치는 한 개마다 진동합니다. 워치 앱에서 시험해 볼 수 있습니다.").text(14).foregroundStyle(theme.quiet)
+            Text("워치는 한 개마다 진동합니다. 세기는 워치 앱에서 고릅니다.").text(14).foregroundStyle(theme.quiet)
             Spacer(minLength: 0)
         }
     }
