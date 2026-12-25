@@ -314,20 +314,22 @@ struct StagesView: View {
     private static let notes = ["말랑이가 사는 곳", "복어와 문어가 사는 곳", "번개 새가 나는 곳", "로봇이 지키는 곳", "용이 잠든 곳"]
 
     var body: some View {
-        let records = library.records, stage = Game.stages[chosen], world = chosen / Game.size, isOpen = records.isOpen(chosen)
+        let records = library.records, stage = Game.stages[chosen], world = chosen / Game.size
         VStack(spacing: px(12)) {
             ZStack(alignment: .top) {
                 worlds(world).ignoresSafeArea(edges: .top)
                 VStack(spacing: px(4)) {
                     HStack {
                         Button { page = .game } label: {
-                            Text("닫기").text(14, .bold).padding(.horizontal, px(14)).frame(minWidth: 44, minHeight: max(44, px(44)))
+                            Image(systemName: "xmark").font(.system(size: px(19), weight: .bold)).foregroundStyle(.white)
+                                .frame(width: max(44, px(48)), height: max(44, px(48)))
                                 .background(Color(0x10244f), in: RoundedRectangle(cornerRadius: px(16)))
                         }
                         .buttonStyle(Springy())
+                        .accessibilityLabel("닫기")
                         Spacer()
                     }
-                    .padding(.horizontal, px(10))
+                    .padding(.horizontal, px(12))
                     Text("어디로 떠날까요?").text(27, .bold).accessibilityAddTraits(.isHeader).allowsHitTesting(false)
                 }
             }
@@ -359,14 +361,12 @@ struct StagesView: View {
                 }
                 .text(15)
                 Button { live.start(stage.plan(library.settings)) } label: {
-                    Text(isOpen ? "출발" : "앞 스테이지를 먼저 깨 주세요").text(isOpen ? 21 : 18, .bold)
+                    Text("출발").text(18, .bold)
                         .foregroundStyle(theme.onAccent)
-                        .frame(maxWidth: .infinity, minHeight: px(62))
-                        .background(theme.accent, in: RoundedRectangle(cornerRadius: px(22)))
+                        .frame(maxWidth: .infinity, minHeight: px(56))
+                        .background(theme.accent, in: RoundedRectangle(cornerRadius: px(18)))
                 }
                 .buttonStyle(Springy())
-                .disabled(!isOpen)
-                .opacity(isOpen ? 1 : 0.5)
             }
             .padding(.horizontal, px(14))
             .padding(.bottom, px(4))
@@ -415,22 +415,21 @@ struct StagesView: View {
     private func stages(_ world: Int, _ records: Records) -> some View {
         HStack(spacing: px(4)) {
             ForEach(world * Game.size..<(world + 1) * Game.size, id: \.self) { i in
-                let isOn = i == chosen, isOpen = records.isOpen(i), stars = records.stars[i]
+                let isOn = i == chosen, stars = records.stars[i]
                 Button { chosen = i } label: {
                     VStack(spacing: 0) {
                         Text(Game.stages[i].isBoss ? "대장" : "\(i % Game.size + 1)").text(18, .bold)
-                        Text(stars.map { String(repeating: "★", count: $0) + String(repeating: "☆", count: 3 - $0) } ?? (isOpen ? "도전" : "잠김"))
-                            .text(12, .semibold).foregroundStyle(isOn ? Color(0x8a5200) : theme.accent)
+                        Text(stars.map { String(repeating: "★", count: $0) + String(repeating: "☆", count: 3 - $0) } ?? "\(Game.stages[i].reps)개")
+                            .text(stars == nil ? 13 : 12, .semibold).monospacedDigit()
+                            .foregroundStyle(stars == nil ? (isOn ? Color(0x4a5a7d) : theme.quiet) : isOn ? Color(0x8a5200) : theme.accent)
                     }
                     .foregroundStyle(isOn ? Color(0x10244f) : .white)
                     .frame(maxWidth: .infinity, minHeight: px(58))
                     .background(isOn ? .white : .clear, in: RoundedRectangle(cornerRadius: px(14)))
-                    .opacity(isOpen || isOn ? 1 : 0.55)
                 }
                 .buttonStyle(Springy())
-                .disabled(!isOpen)
                 .accessibilityLabel(Game.stages[i].name + (Game.stages[i].isBoss ? ", 대장" : ""))
-                .accessibilityValue(stars.map { "별 \($0)개" } ?? (isOpen ? "도전할 수 있음" : "잠김"))
+                .accessibilityValue(stars.map { "별 \($0)개" } ?? "스쿼트 \(Game.stages[i].reps)개")
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

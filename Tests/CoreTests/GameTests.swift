@@ -61,14 +61,16 @@ final class GameTests: XCTestCase {
         XCTAssertNil(Level(xp: 9_999_999).left)
     }
 
-    func testUnlocking() {
+    func testNextStage() {
         let none = Records([], now: Date())
-        XCTAssertEqual([none.isOpen(0), none.isOpen(1)], [true, false])
         XCTAssertEqual(none.nextStage, 0)
         let one = Records([made(Game.stages[0])], now: Date())
-        XCTAssertEqual([one.isOpen(1), one.isOpen(2)], [true, false])
         XCTAssertEqual(one.nextStage, 1)
         XCTAssertTrue(one.medals.contains { $0.name == "첫 승리" && $0.isEarned })
+        // 스테이지는 잠겨 있지 않다. 뒤 것을 먼저 깨도 기록되고, 다음은 안 깬 첫 스테이지다.
+        let skipped = Records([made(Game.stages[24])], now: Date())
+        XCTAssertNotNil(skipped.stars[24])
+        XCTAssertEqual(skipped.nextStage, 0)
         let all = Records(Game.stages.map { made($0) }, now: Date())
         XCTAssertEqual(all.nextStage, 24)
         XCTAssertEqual(all.medals.suffix(7).filter(\.isEarned).count, 7)

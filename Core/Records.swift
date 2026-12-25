@@ -72,8 +72,6 @@ struct Records: Equatable {
     /// 다음에 갈 코스. 모두 끝냈으면 없다.
     func nextCourse(_ journey: Journey) -> Int? { journey.names.indices.first { !courses(journey).contains($0) } }
 
-    func isOpen(_ stage: Int) -> Bool { stage == 0 || stars[stage] != nil || stars[stage - 1] != nil }
-
     var medals: [Medal] {
         let sum = stars.values.reduce(0, +)
         return [
