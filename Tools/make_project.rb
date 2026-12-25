@@ -28,7 +28,8 @@ end
 add.call('Core', [phone, watch]); add.call('UI', [phone, watch]); add.call('Phone', [phone]); add.call('Watch', [watch])
 phone.build_configurations.each do |c|
   c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => '$(APP_ID)', 'TARGETED_DEVICE_FAMILY' => '1',
-                          'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES',
+                          'INFOPLIST_FILE' => 'Phone/Info.plist',
+                          'CODE_SIGN_ENTITLEMENTS' => 'Phone/Phone.entitlements',
                           'INFOPLIST_KEY_UIApplicationSceneManifest_Generation' => 'YES',
                           'INFOPLIST_KEY_UISupportedInterfaceOrientations' => 'UIInterfaceOrientationPortrait',
                           'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks'])

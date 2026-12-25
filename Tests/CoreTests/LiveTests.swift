@@ -1,0 +1,155 @@
+import XCTest
+@testable import Core
+
+/// 폰과 워치가 주고받는 규칙. 워치 시계가 폰보다 100초 빠르다고 두고 본다.
+final class LiveTests: XCTestCase {
+    private let zero = Date(timeIntervalSince1970: 1_800_000_000)
+    private let plan = Plan(title: "개수 운동", goals: [.reps(3), .reps(3)], rest: 30)
+    private func phone(_ seconds: Double) -> Date { zero.addingTimeInterval(seconds) }
+    private func watch(_ seconds: Double) -> Date { zero.addingTimeInterval(seconds + 100) }
+
+    private func started() -> (Coach, Mirror) {
+        var coach = Coach(plan: plan, now: watch(0)), mirror = Mirror(plan: plan)
+        XCTAssertNil(mirror.flow(phone(0)))
+        XCTAssertTrue(mirror.receive(coach.snapshot(watch(0)), phone(0.1)))
+        XCTAssertTrue(mirror.waiting.isEmpty)
+        return (coach, mirror)
+    }
+
+    private func pass(_ value: Snapshot) throws -> Snapshot {
+        try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(value))
+    }
+
+    func testPhoneKeepsTimeByItself() {
+        let (_, mirror) = started()
+        XCTAssertEqual(mirror.flow(phone(2))?.remaining(mirror.watchTime(phone(2))) ?? 0, 1.1, accuracy: 0.001)
+        XCTAssertEqual(mirror.flow(phone(4))?.isActive, true)
+    }
+
+    func testButtonShowsAtOnceAndCountsOnce() throws {
+        var (coach, mirror) = started()
+        _ = coach.tick(watch(3))
+        XCTAssertTrue(mirror.receive(try pass(coach.snapshot(watch(3))), phone(3.1)))
+        let plus = mirror.send(.adjust(1), phone(4))
+        XCTAssertEqual(mirror.flow(phone(4))?.reps, 1, "워치가 답하기 전에도 보인다")
+        _ = coach.handle(plus, watch(4.2))
+        _ = coach.handle(plus, watch(4.3))
+        XCTAssertEqual(coach.flow.reps, 1, "두 번 닿아도 한 번만 센다")
+        XCTAssertTrue(mirror.receive(coach.snapshot(watch(4.4)), phone(4.5)))
+        XCTAssertTrue(mirror.waiting.isEmpty)
+        XCTAssertEqual(mirror.flow(phone(5))?.reps, 1)
+    }
+
+    func testLateButtonDoesNotTouchTheNextSet() {
+        var (coach, mirror) = started()
+        _ = coach.tick(watch(3))
+        _ = mirror.receive(coach.snapshot(watch(3)), phone(3))
+        let late = mirror.send(.adjust(1), phone(4))
+        for _ in 0..<3 { _ = coach.handle(Command(plan: plan.id, set: 1, action: .adjust(1)), watch(5)) }
+        _ = coach.handle(Command(plan: plan.id, set: 1, action: .skipRest), watch(6))
+        XCTAssertEqual(coach.flow.setNumber, 2)
+        _ = coach.handle(late, watch(7))
+        XCTAssertEqual(coach.flow.reps, 0)
+    }
+
+    func testOldStatesAndOtherWorkoutsAreIgnored() {
+        var (coach, mirror) = started()
+        let old = coach.snapshot(watch(1)), new = coach.snapshot(watch(2))
+        XCTAssertTrue(mirror.receive(new, phone(2)))
+        XCTAssertFalse(mirror.receive(old, phone(2.1)))
+        var other = Coach(plan: Plan(title: "", goals: [.free]), now: watch(0))
+        XCTAssertFalse(mirror.receive(other.snapshot(watch(3)), phone(3)))
+        XCTAssertNil(coach.handle(Command(plan: UUID(), set: 1, action: .stop), watch(3)))
+    }
+
+    func testLostAndBack() {
+        var (coach, mirror) = started()
+        XCTAssertFalse(mirror.isLost(phone(5)))
+        XCTAssertTrue(mirror.isLost(phone(9)))
+        _ = coach.tick(watch(3))
+        for i in 0..<2 { _ = coach.handle(Command(plan: plan.id, set: 1, action: .adjust(1)), watch(5 + Double(i))) }
+        _ = mirror.receive(coach.snapshot(watch(10)), phone(10))
+        XCTAssertFalse(mirror.isLost(phone(10)))
+        XCTAssertEqual(mirror.flow(phone(10))?.reps, 2)
+    }
+
+    func testResultArrivesUntilReceivedAndKeepsAllHearts() throws {
+        var (coach, mirror) = started()
+        _ = coach.tick(watch(3))
+        for i in 0..<100 {
+            coach.heart(100 + Double(i % 9), watch(4 + Double(i)))
+            _ = mirror.receive(coach.snapshot(watch(4 + Double(i))), phone(4 + Double(i)))
+        }
+        XCTAssertEqual(coach.snapshot(watch(104)).flow.hearts.count, 60)
+        XCTAssertEqual(mirror.flow(phone(104))?.hearts.count, 100)
+        _ = coach.handle(Command(plan: plan.id, set: 1, action: .adjust(1)), watch(105))
+        XCTAssertEqual(coach.handle(mirror.send(.stop, phone(106)), watch(106)), .workoutFinished)
+        _ = mirror.receive(try pass(coach.snapshot(watch(107))), phone(107))
+        XCTAssertEqual(mirror.result?.reps, 1)
+        XCTAssertEqual(mirror.result?.id, plan.id)
+        XCTAssertEqual(mirror.result?.hearts.count, 100)
+        _ = coach.handle(mirror.send(.received, phone(108)), watch(108))
+        XCTAssertNil(coach.snapshot(watch(109)).result)
+    }
+
+    func testCoachCountsRealMovement() {
+        var coach = Coach(plan: Plan(title: "", goals: [.reps(8)]), now: zero), squats = FakeSquats(), finished = false
+        for i in 0..<2_000 {
+            let now = zero.addingTimeInterval(Double(i) / SquatCounter.hz)
+            _ = coach.tick(now)
+            let value = squats.next()
+            if coach.motion(value.acceleration, value.gravity, now) == .workoutFinished { finished = true }
+        }
+        XCTAssertTrue(finished)
+        XCTAssertEqual(coach.result?.reps, 8)
+    }
+}
+
+final class PlanTests: XCTestCase {
+    func testOldSettingsAreKept() throws {
+        let old = Data(#"{"dailyGoal":150,"reps":25,"sets":4,"rest":45,"speaks":false}"#.utf8)
+        let settings = try JSONDecoder().decode(Settings.self, from: old)
+        XCTAssertEqual([settings.dailyGoal, settings.reps, settings.sets, settings.rest, settings.age], [150, 25, 4, 45, 40])
+        XCTAssertFalse(settings.speaks)
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings)), settings)
+        XCTAssertEqual(settings.plan.goals, Array(repeating: .reps(25), count: 4))
+    }
+
+    func testOldWorkoutsAreRead() throws {
+        let old = Data(#"{"id":"6D2B0D5C-1111-4222-8333-444455556666","start":0,"end":60,"duration":60,"sets":[{"reps":20}],"hearts":[],"zones":{"starts":[1,2,3,4]}}"#.utf8)
+        let workout = try JSONDecoder().decode(Workout.self, from: old)
+        XCTAssertEqual(workout.energy, 7)
+        XCTAssertEqual(workout.title, "개수 운동")
+    }
+
+    func testPrograms() throws {
+        XCTAssertEqual(Program.all.map(\.days.count), [12, 18, 8, 12, 18])
+        XCTAssertEqual(Program.all[0].days[4].label, "40초 × 6")
+        XCTAssertEqual(Program.all[1].days[17].label, "10분")
+        XCTAssertEqual(Program.all[3].days[0].label, "8개 × 3")
+        let plan = try XCTUnwrap(Program.all[0].plan(0, settings: Settings()))
+        XCTAssertEqual(plan.title, "하루 5분 1단계")
+        XCTAssertNil(Program.all[0].plan(12, settings: Settings()))
+    }
+
+    func testRecords() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000), day = 86_400.0
+        func made(_ ago: Double, _ reps: Int) -> Workout {
+            let start = now.addingTimeInterval(-ago * day)
+            return Workout(id: UUID(), start: start, end: start, duration: 1, sets: [.init(reps: reps)], hearts: [],
+                           zones: HeartZones(age: 40))
+        }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let list = [made(1, 30), made(1, 30), made(2, 20), made(4, 50), made(400, 10)]
+        let records = Records(list, now: now, calendar: utc)
+        XCTAssertEqual(records.daily.count, 126)
+        XCTAssertEqual(Array(records.daily.suffix(5)), [50, 0, 20, 60, 0])
+        XCTAssertEqual([records.total, records.best, records.streak, records.longest], [140, 60, 2, 2])
+        XCTAssertEqual([records.level, records.nextLevel], [2, 360])
+        XCTAssertEqual(records.levelPart, 0.1)
+        XCTAssertEqual(Records(list + [made(0, 5)], now: now, calendar: utc).streak, 3)
+        XCTAssertEqual(records.medals.filter(\.isEarned).map(\.mark), ["1", "50"])
+        XCTAssertEqual(Records([], now: now).level, 1)
+    }
+}

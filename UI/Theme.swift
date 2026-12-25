@@ -1,29 +1,29 @@
 import SwiftUI
 
 extension Color {
-    static let squat = Color(red: 0.39, green: 0.82, blue: 1)
-    static let action = Color(red: 0.18, green: 0.36, blue: 1)
-    static let clock = Color(red: 1, green: 0.84, blue: 0.04)
-    static let heart = Color(red: 1, green: 0.27, blue: 0.23)
-    static let card = Color(red: 0.11, green: 0.11, blue: 0.118)
-    /// 카드 위 그림의 동그라미
-    static let badge = Color(red: 0.08, green: 0.157, blue: 0.227)
-    static let track = Color(red: 0.09, green: 0.208, blue: 0.29)
-    static let quiet = Color(red: 0.6, green: 0.6, blue: 0.62)
+    init(_ hex: UInt32, _ opacity: Double = 1) {
+        self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255,
+                  blue: Double(hex & 255) / 255, opacity: opacity)
+    }
 
-    static let zones = [
-        Color(red: 0.29, green: 0.64, blue: 1),
-        Color(red: 0.25, green: 0.78, blue: 0.88),
-        Color(red: 0.19, green: 0.82, blue: 0.35),
-        Color(red: 1, green: 0.62, blue: 0.04),
-        Color(red: 1, green: 0.22, blue: 0.37),
-    ]
+    static let quiet = Color(red: 0.6, green: 0.6, blue: 0.62)
+    static let zones = [Color(0x5b9dff), Color(0x3fd0d4), Color(0x4cd964), Color(0xffb02e), Color(0xff4f5e)]
+
+    /// 테마의 강조 색. 폰과 워치가 같이 쓴다.
+    static func accent(_ theme: String) -> Color {
+        switch theme {
+        case "water": return Color(0x45e6d4)
+        case "wood": return Color(0xb9e65c)
+        case "city": return Color(0xff7ad6)
+        default: return Color(0xffc44d)
+        }
+    }
 }
 
 /// 앉은 사람 그림. 24×24 칸에 그린 선이다.
 struct SquatIcon: View {
     var size: CGFloat
-    var color = Color.squat
+    var color = Color.white
 
     var body: some View {
         Canvas { context, area in

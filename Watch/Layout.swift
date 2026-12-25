@@ -22,17 +22,3 @@ func tight(_ text: String, _ kern: CGFloat) -> AttributedString {
     result[result.startIndex..<last].kern = kern * Layout.scale
     return result
 }
-
-/// 화면 폭을 채우는 버튼 모양.
-struct WideLabel: View {
-    let text: String
-    let color: Color
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 17, weight: .semibold))
-            .frame(maxWidth: .infinity)
-            .frame(height: 43 * Layout.scale)
-            .background(color, in: Capsule())
-    }
-}

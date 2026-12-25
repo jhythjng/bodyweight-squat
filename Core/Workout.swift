@@ -23,6 +23,24 @@ struct Workout: Codable, Equatable, Identifiable {
     var sets: [Set]
     var hearts: [Heart]
     var zones: HeartZones
+    // 전에 저장한 운동에는 없는 값.
+    var plan: Plan?
+    var calories: Double?
+    var isComplete: Bool?
+
+    var title: String { plan?.title ?? "개수 운동" }
+
+    /// 재지 못했으면 한 개에 0.35kcal로 어림잡는다.
+    var energy: Double { calories ?? Double(reps) * 0.35 }
+
+    /// 프로그램 단계를 통과했는지. 개수 운동은 고친 개수로 다시 본다.
+    var passes: Bool {
+        guard let plan, sets.count == plan.goals.count else { return false }
+        if plan.isTimed { return isComplete == true }
+        return zip(sets, plan.goals).allSatisfy { set, goal in
+            if case .reps(let reps) = goal { return set.reps >= reps } else { return true }
+        }
+    }
 
     var reps: Int { sets.reduce(0) { $0 + $1.reps } }
 
@@ -44,15 +62,16 @@ struct Workout: Codable, Equatable, Identifiable {
 struct HeartZones: Codable, Equatable {
     var starts: [Double]
 
-    static let names = ["아주 가벼움", "가벼운 강도", "적당한 강도", "힘든 강도", "최대 강도"]
+    static let names = ["아주 가벼움", "가벼움", "적당함", "힘듦", "아주 힘듦"]
+    static let advice = ["몸을 푸는 중입니다", "편안한 강도입니다", "딱 좋습니다. 이대로 가세요", "숨이 찹니다. 조금 천천히", "너무 높습니다. 잠깐 쉬세요"]
 
     init(starts: [Double]) {
         self.starts = starts
     }
 
-    /// 애플 건강의 구간을 쓸 수 없을 때. 나이를 모르면 30세로 본다.
-    init(age: Int?) {
-        let most = Double(220 - (age ?? 30))
+    /// 나이로 최대 심박수를 어림잡아 나눈다.
+    init(age: Int) {
+        let most = Double(220 - age)
         starts = [0.6, 0.7, 0.8, 0.9].map { (most * $0).rounded() }
     }
 
@@ -76,6 +95,13 @@ enum Format {
     static func time(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded(.down)))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// 30초, 5분, 1분 30초
+    static func length(_ seconds: Double) -> String {
+        let total = Int(seconds)
+        if total < 60 { return "\(total)초" }
+        return total % 60 == 0 ? "\(total / 60)분" : "\(total / 60)분 \(total % 60)초"
     }
 
     static func pace(_ pace: Double?) -> String {

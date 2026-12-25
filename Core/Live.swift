@@ -1,0 +1,167 @@
+import Foundation
+
+/// 폰이 워치에 보내는 명령. 같은 명령이 두 번 닿아도 번호로 한 번만 따른다.
+struct Command: Codable, Equatable, Identifiable {
+    enum Action: Codable, Equatable {
+        case start(Plan)
+        case setPaused(Bool)
+        case adjust(Int)
+        case skipRest
+        case stop
+        /// 끝난 운동을 잘 받았다.
+        case received
+        /// 끝난 운동을 애플 건강에 남길지.
+        case keep(Bool)
+    }
+
+    var id = UUID()
+    /// 어느 운동에 내린 명령인지.
+    var plan: UUID
+    /// 버튼을 누를 때의 세트. 늦게 닿은 명령이 다음 세트를 바꾸지 않게 한다.
+    var set: Int
+    var action: Action
+}
+
+/// 워치가 폰에 알리는 지금 상태. 통째로 보내므로 중간에 몇 개가 빠져도 어긋나지 않는다.
+struct Snapshot: Codable, Equatable {
+    var number: Int
+    var sent: Date
+    var flow: WorkoutFlow
+    var heartRate: Int?
+    var calories: Double?
+    /// 최근에 따른 명령.
+    var done: [UUID]
+    /// 끝난 운동 전체.
+    var result: Workout?
+}
+
+extension WorkoutFlow {
+    /// 워치와 폰이 똑같이 적용한다.
+    mutating func apply(_ command: Command, _ now: Date) -> Event? {
+        guard command.plan == plan.id else { return nil }
+        switch command.action {
+        case .setPaused(true): pause(now)
+        case .setPaused(false): resume(now)
+        case .adjust(let change) where command.set == setNumber: return adjust(change, now)
+        case .skipRest where command.set == setNumber: return skipRest(now)
+        case .stop:
+            guard phase != .finished else { return nil }
+            stop(now)
+            return .workoutFinished
+        default: break
+        }
+        return nil
+    }
+}
+
+/// 워치 쪽 진행. 개수를 세고, 명령을 따르고, 상태를 만든다. 기기 기능은 모른다.
+struct Coach {
+    private(set) var flow: WorkoutFlow
+    private(set) var heartRate: Int?
+    var calories: Double?
+    private var counter = SquatCounter()
+    private var number = 0
+    private var done: [UUID] = []
+    private var isReceived = false
+
+    init(plan: Plan, now: Date) {
+        flow = WorkoutFlow(plan: plan, now: now)
+    }
+
+    mutating func motion(_ acceleration: Vector, _ gravity: Vector, _ now: Date) -> WorkoutFlow.Event? {
+        guard flow.isCounting, counter.add(acceleration: acceleration, gravity: gravity) else { return nil }
+        return flow.rep(now)
+    }
+
+    mutating func heart(_ rate: Double, _ now: Date) {
+        heartRate = Int(rate.rounded())
+        flow.heart(rate, now)
+    }
+
+    mutating func tick(_ now: Date) -> WorkoutFlow.Event? {
+        restarting { $0.tick(now) }
+    }
+
+    mutating func handle(_ command: Command, _ now: Date) -> WorkoutFlow.Event? {
+        guard command.plan == flow.plan.id, !done.contains(command.id) else { return nil }
+        done = done.suffix(30) + [command.id]
+        if command.action == .received { isReceived = true }
+        return restarting { $0.apply(command, now) }
+    }
+
+    mutating func stop(_ now: Date) { flow.stop(now) }
+
+    mutating func snapshot(_ now: Date) -> Snapshot {
+        number += 1
+        return Snapshot(number: number, sent: now, flow: flow.light, heartRate: heartRate, calories: calories,
+                        done: done, result: isReceived ? nil : result)
+    }
+
+    var result: Workout? { flow.workout(calories: calories) }
+
+    /// 세기 시작할 때마다 앞 움직임이 이어지지 않게 새로 센다.
+    private mutating func restarting(_ change: (inout WorkoutFlow) -> WorkoutFlow.Event?) -> WorkoutFlow.Event? {
+        let was = flow.isCounting
+        let event = change(&flow)
+        if flow.isCounting, !was || event == .setStarted { counter = SquatCounter() }
+        return event
+    }
+}
+
+/// 폰 쪽에서 보는 워치. 마지막 상태에 아직 따르지 않은 명령과 흐른 시간을 더해 지금 화면을 만든다.
+struct Mirror {
+    let plan: Plan
+    private(set) var last: Snapshot?
+    private(set) var result: Workout?
+    private(set) var waiting: [Command] = []
+    private var hearts: [Workout.Heart] = []
+    /// 워치 시계에서 폰 시계를 뺀 값(초).
+    private var offset: Double?
+    private var seen: Date?
+
+    init(plan: Plan) {
+        self.plan = plan
+        waiting = [Command(plan: plan.id, set: 1, action: .start(plan))]
+    }
+
+    /// - Returns: 이 운동의 새 상태이면 true.
+    mutating func receive(_ snapshot: Snapshot, _ now: Date) -> Bool {
+        guard snapshot.flow.plan.id == plan.id else { return false }
+        waiting.removeAll { command in
+            if case .start = command.action { return true }
+            return snapshot.done.contains(command.id)
+        }
+        // 전달이 가장 빨랐던 때가 실제 시계 차이에 가장 가깝다.
+        offset = max(offset ?? -.infinity, snapshot.sent.timeIntervalSince(now))
+        seen = now
+        guard snapshot.number > last?.number ?? 0 else { return false }
+        last = snapshot
+        result = snapshot.result ?? result
+        let known = hearts.last?.time ?? -1
+        hearts += snapshot.flow.hearts.filter { $0.time > known }
+        return true
+    }
+
+    mutating func send(_ action: Command.Action, _ now: Date) -> Command {
+        let command = Command(plan: plan.id, set: flow(now)?.setNumber ?? 1, action: action)
+        waiting.append(command)
+        return command
+    }
+
+    /// 워치 시계로 바꾼 시각. 진행 규칙의 시각은 모두 워치 시계다.
+    func watchTime(_ now: Date) -> Date { now.addingTimeInterval(offset ?? 0) }
+
+    /// 지금 화면에 보여 줄 진행.
+    func flow(_ now: Date) -> WorkoutFlow? {
+        guard var flow = last?.flow else { return nil }
+        let time = watchTime(now)
+        flow.replaceHearts(hearts)
+        for command in waiting { _ = flow.apply(command, time) }
+        _ = flow.tick(time)
+        return flow
+    }
+
+    func isLost(_ now: Date) -> Bool {
+        seen.map { now.timeIntervalSince($0) > 6 } ?? false
+    }
+}

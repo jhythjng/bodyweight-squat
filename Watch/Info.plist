@@ -10,14 +10,10 @@
 	<array>
 		<string>workout-processing</string>
 	</array>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-	</array>
 	<key>NSMotionUsageDescription</key>
 	<string>스쿼트 개수와 속도를 계산하려고 손목 움직임을 사용합니다.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>운동 중 심박수를 보여 주고, 생년월일로 심박 구간을 나눕니다.</string>
+	<string>운동 중 심박수와 칼로리를 보여 줍니다.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>끝난 운동을 애플 건강에 저장합니다.</string>
 </dict>

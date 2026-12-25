@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Launch</string>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>애플워치에서 운동을 시작하고 심박수와 칼로리를 보여 줍니다.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>애플워치에서 운동을 시작하고 끝난 운동을 애플 건강에 저장합니다.</string>
+</dict>
+</plist>

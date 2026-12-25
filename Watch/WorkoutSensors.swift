@@ -6,8 +6,16 @@ import HealthKit
 protocol WorkoutSensors: AnyObject {
     func start(onMotion: @escaping (Vector, Vector) -> Void,
                onHeart: @escaping (Double) -> Void,
+               onCalories: @escaping (Double) -> Void,
+               onData: @escaping (Data) -> Void,
                onEnd: @escaping (String) -> Void,
-               completion: @escaping (Result<HeartZones, Error>) -> Void)
+               completion: @escaping (Error?) -> Void)
+
+    /// 폰으로 보낸다. 보내지 못했으면 false.
+    func send(_ data: Data, completion: @escaping (Bool) -> Void)
+
+    /// 운동은 끝났지만 폰의 답을 기다리는 동안. 세션은 열어 둔다.
+    func pauseMotion()
 
     /// - Parameter keep: 애플 건강에 운동을 남길지.
     func stop(keep: Bool, completion: @escaping (String?) -> Void)
@@ -32,13 +40,21 @@ final class DeviceSensors: NSObject, WorkoutSensors {
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
     private var onHeart: ((Double) -> Void)?
+    private var onCalories: ((Double) -> Void)?
+    private var onData: ((Data) -> Void)?
     private var onEnd: ((String) -> Void)?
+    private var isMirroring = false
+    private var lastTry = Date.distantPast
 
     func start(onMotion: @escaping (Vector, Vector) -> Void,
                onHeart: @escaping (Double) -> Void,
+               onCalories: @escaping (Double) -> Void,
+               onData: @escaping (Data) -> Void,
                onEnd: @escaping (String) -> Void,
-               completion: @escaping (Result<HeartZones, Error>) -> Void) {
+               completion: @escaping (Error?) -> Void) {
         self.onHeart = onHeart
+        self.onCalories = onCalories
+        self.onData = onData
         self.onEnd = onEnd
         Task { @MainActor in
             do {
@@ -50,12 +66,30 @@ final class DeviceSensors: NSObject, WorkoutSensors {
                     let a = data.userAcceleration, g = data.gravity
                     onMotion(Vector(x: a.x, y: a.y, z: a.z), Vector(x: g.x, y: g.y, z: g.z))
                 }
-                completion(.success(await self.loadZones()))
+                completion(nil)
             } catch {
                 self.discard()
-                completion(.failure(error))
+                completion(error)
             }
         }
+    }
+
+    func send(_ data: Data, completion: @escaping (Bool) -> Void) {
+        guard let session, isMirroring else {
+            mirror()
+            return completion(false)
+        }
+        session.sendToRemoteWorkoutSession(data: data) { [weak self] success, _ in
+            DispatchQueue.main.async {
+                if !success { self?.isMirroring = false }
+                completion(success)
+            }
+        }
+    }
+
+    func pauseMotion() {
+        motion.stopDeviceMotionUpdates()
+        session?.stopActivity(with: Date())
     }
 
     func stop(keep: Bool, completion: @escaping (String?) -> Void) {
@@ -65,7 +99,10 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         self.session = nil
         self.builder = nil
         onHeart = nil
+        onCalories = nil
+        onData = nil
         onEnd = nil
+        isMirroring = false
         session.end()
         Task { @MainActor in
             guard keep else {
@@ -93,7 +130,6 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         try await health.requestAuthorization(toShare: [workout], read: [
             HKQuantityType(.heartRate),
             HKQuantityType(.activeEnergyBurned),
-            HKCharacteristicType(.dateOfBirth),
             workout,
         ])
         guard health.authorizationStatus(for: workout) == .sharingAuthorized else {
@@ -115,10 +151,24 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         self.builder = builder
         let now = Date()
         session.startActivity(with: now)
+        lastTry = .distantPast
+        mirror()
         builder.beginCollection(withStart: now) { [weak self] success, error in
             guard !success else { return }
             DispatchQueue.main.async {
                 self?.onEnd?(error?.localizedDescription ?? "심박 기록을 시작하지 못했습니다.")
+            }
+        }
+    }
+
+    /// 폰에 같은 세션을 연다. 끊기면 다음에 보낼 때 다시 연다.
+    private func mirror() {
+        guard let session, Date().timeIntervalSince(lastTry) > 4 else { return }
+        lastTry = Date()
+        session.startMirroringToCompanionDevice { [weak self] success, _ in
+            DispatchQueue.main.async {
+                guard session === self?.session else { return }
+                self?.isMirroring = success
             }
         }
     }
@@ -129,23 +179,7 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         builder?.discardWorkout()
         session = nil
         builder = nil
-    }
-
-    /// 애플 건강에 설정된 내 심박 구간. 읽을 수 없으면 나이로 나눈다.
-    @MainActor
-    private func loadZones() async -> HeartZones {
-        #if compiler(>=6.4)
-        if #available(watchOS 27, *),
-           let mine = try? await health.preferredWorkoutZoneConfiguration(for: HKQuantityType(.heartRate)),
-           mine.zones.count == HeartZones.names.count {
-            let unit = HKUnit.count().unitDivided(by: .minute())
-            let starts = mine.zones.dropFirst().compactMap { $0.minimum?.doubleValue(for: unit) }
-            if starts.count == HeartZones.names.count - 1 { return HeartZones(starts: starts) }
-        }
-        #endif
-        let birth = (try? health.dateOfBirthComponents())?.year
-        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
-        return HeartZones(age: birth.map { year - $0 })
+        isMirroring = false
     }
 }
 
@@ -168,13 +202,29 @@ extension DeviceSensors: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate 
     }
 
     func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
-        let type = HKQuantityType(.heartRate)
-        guard collectedTypes.contains(type),
-              let rate = workoutBuilder.statistics(for: type)?.mostRecentQuantity()?
-                  .doubleValue(for: .count().unitDivided(by: .minute())) else { return }
+        let heart = HKQuantityType(.heartRate), energy = HKQuantityType(.activeEnergyBurned)
+        let rate = collectedTypes.contains(heart) ? workoutBuilder.statistics(for: heart)?.mostRecentQuantity()?
+            .doubleValue(for: .count().unitDivided(by: .minute())) : nil
+        let calories = collectedTypes.contains(energy) ? workoutBuilder.statistics(for: energy)?.sumQuantity()?
+            .doubleValue(for: .kilocalorie()) : nil
         DispatchQueue.main.async {
             guard workoutBuilder === self.builder else { return }
-            self.onHeart?(rate)
+            if let rate { self.onHeart?(rate) }
+            if let calories { self.onCalories?(calories) }
+        }
+    }
+
+    func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+        DispatchQueue.main.async {
+            guard workoutSession === self.session else { return }
+            data.forEach { self.onData?($0) }
+        }
+    }
+
+    func workoutSession(_ workoutSession: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
+        DispatchQueue.main.async {
+            guard workoutSession === self.session else { return }
+            self.isMirroring = false
         }
     }
 
@@ -191,8 +241,10 @@ final class FakeSensors: WorkoutSensors {
 
     func start(onMotion: @escaping (Vector, Vector) -> Void,
                onHeart: @escaping (Double) -> Void,
+               onCalories: @escaping (Double) -> Void,
+               onData: @escaping (Data) -> Void,
                onEnd: @escaping (String) -> Void,
-               completion: @escaping (Result<HeartZones, Error>) -> Void) {
+               completion: @escaping (Error?) -> Void) {
         squats = FakeSquats()
         ticks = 0
         rate = 96
@@ -206,8 +258,12 @@ final class FakeSensors: WorkoutSensors {
                 onHeart(self.rate)
             }
         }
-        completion(.success(HeartZones(age: 40)))
+        completion(nil)
     }
+
+    func send(_ data: Data, completion: @escaping (Bool) -> Void) { completion(false) }
+
+    func pauseMotion() { timer?.invalidate() }
 
     func stop(keep: Bool, completion: @escaping (String?) -> Void) {
         timer?.invalidate()

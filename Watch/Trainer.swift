@@ -2,130 +2,167 @@ import Combine
 import Foundation
 import WatchKit
 
-/// 센서, 심박, 진행 규칙을 이어 운동 하나를 이끈다. 상태는 모두 메인 스레드에서만 바꾼다.
+/// 폰이 시킨 운동을 이끈다. 스쿼트를 세고, 진동을 울리고, 상태를 폰에 알린다. 상태는 모두 메인 스레드에서만 바꾼다.
 final class Trainer: ObservableObject {
-    @Published private(set) var flow: WorkoutFlow?
-    @Published private(set) var heartRate: Int?
-    @Published private(set) var zones = HeartZones(age: nil)
-    @Published private(set) var isStarting = false
-    /// 끝난 운동. 요약 화면에서 보여 준다.
-    @Published private(set) var result: Workout?
+    @Published private(set) var coach: Coach?
+    @Published private(set) var isOpening = false
     @Published var problem: String?
 
-    private let save: (Workout) -> Void
+    private let link: PhoneLink
     private let sensors: WorkoutSensors = makeSensors()
-    private let voice = Voice()
-    private var counter = SquatCounter()
+    private var isOpen = false
     private var timer: Timer?
+    private var opened = Date.distantPast
+    private var lastSent = Date.distantPast
+    /// 폰이 저장할지 정하기를 기다리는 마지막 시각.
+    private var deadline: Date?
 
-    init(save: @escaping (Workout) -> Void) {
-        self.save = save
+    init(link: PhoneLink) {
+        self.link = link
+        link.onCommand = { [weak self] in self?.handle($0) }
     }
 
-    var zoneTime: Double {
-        guard let flow, let heartRate else { return 0 }
-        return zones.times(flow.hearts, until: flow.elapsed(Date()))[zones.index(Double(heartRate))]
-    }
+    /// 폰이 워치 앱을 깨웠다. 센서를 켜 두고 운동 내용을 기다린다.
+    func open() { open(then: nil) }
 
-    // MARK: 사용자 동작
-
-    func start(_ settings: Settings) {
-        guard flow == nil, !isStarting else { return }
-        isStarting = true
-        result = nil
-        heartRate = nil
+    private func open(then plan: Plan?) {
+        guard !isOpen else {
+            if let plan { begin(plan) }
+            return
+        }
+        guard !isOpening else {
+            waitingPlan = plan ?? waitingPlan
+            return
+        }
+        isOpening = true
+        waitingPlan = plan
+        opened = Date()
         sensors.start(
             onMotion: { [weak self] in self?.motion($0, $1) },
-            onHeart: { [weak self] in self?.heart($0) },
+            onHeart: { [weak self] in self?.coach?.heart($0, Date()) },
+            onCalories: { [weak self] in self?.coach?.calories = $0 },
+            onData: { [weak self] in
+                guard let command = try? JSONDecoder().decode(Command.self, from: $0) else { return }
+                self?.handle(command)
+            },
             onEnd: { [weak self] in self?.interrupted($0) },
-            completion: { [weak self] outcome in
+            completion: { [weak self] error in
                 guard let self else { return }
-                self.isStarting = false
-                switch outcome {
-                case .success(let zones):
-                    self.zones = zones
-                    self.flow = WorkoutFlow(settings: settings, now: Date())
-                    self.timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-                        guard let self else { return }
-                        self.handle(self.flow?.tick(Date()))
-                    }
-                case .failure(let error):
+                self.isOpening = false
+                if let error {
                     self.problem = error.localizedDescription
+                    return
                 }
+                self.isOpen = true
+                self.timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
+                if let plan = self.waitingPlan { self.begin(plan) }
             }
         )
     }
 
-    func togglePause() {
-        guard let flow else { return }
-        if flow.isPaused {
-            // 멈추기 전의 움직임이 이어지지 않게 새로 센다.
-            counter = SquatCounter()
-            self.flow?.resume(Date())
-        } else {
-            self.flow?.pause(Date())
+    private var waitingPlan: Plan?
+
+    private func begin(_ plan: Plan) {
+        guard coach?.flow.plan.id != plan.id else { return }
+        waitingPlan = nil
+        if coach?.flow.phase == .finished {
+            // 앞 운동을 저장할지 듣지 못한 채 새 운동이 왔다. 앞 운동은 남기고 센서를 새로 연다.
+            close(keep: true) { [weak self] in self?.open(then: plan) }
+            return
         }
-        WKInterfaceDevice.current().play(flow.isPaused ? .start : .stop)
+        coach = Coach(plan: plan, now: Date())
+        report()
     }
 
-    func adjust(_ change: Int) { flow?.adjust(change) }
-
-    func skipRest() { handle(flow?.skipRest(Date())) }
-
-    func stop() {
-        flow?.stop(Date())
-        finish()
+    private func handle(_ command: Command) {
+        if case .start(let plan) = command.action {
+            guard coach == nil || coach?.flow.phase == .finished, plan.id != lastPlan else { return }
+            lastPlan = plan.id
+            open(then: plan)
+            return
+        }
+        guard command.plan == coach?.flow.plan.id else { return }
+        let wasPaused = coach?.flow.isPaused
+        let event = coach?.handle(command, Date())
+        if let isPaused = coach?.flow.isPaused, isPaused != wasPaused, event == nil, coach?.flow.phase != .finished {
+            play(isPaused ? .stop : .start)
+        }
+        react(event)
+        report()
+        if case .keep(let keep) = command.action, coach?.flow.phase == .finished { close(keep: keep) }
     }
 
-    func closeSummary() { result = nil }
+    /// 같은 시작 명령이 두 길로 와도 한 번만 시작한다.
+    private var lastPlan: UUID?
 
-    // MARK: 기기에서 온 값
+    private func tick() {
+        let now = Date()
+        react(coach?.tick(now))
+        if coach == nil, now.timeIntervalSince(opened) > 40 { return close(keep: false) }
+        if let deadline, now > deadline { return close(keep: true) }
+        if now.timeIntervalSince(lastSent) >= (deadline == nil ? 1 : 3) { report() }
+    }
 
     private func motion(_ acceleration: Vector, _ gravity: Vector) {
-        guard flow?.isCounting == true, counter.add(acceleration: acceleration, gravity: gravity) else { return }
-        handle(flow?.rep(Date()))
-    }
-
-    private func heart(_ rate: Double) {
-        heartRate = Int(rate.rounded())
-        flow?.heart(rate, Date())
+        guard let event = coach?.motion(acceleration, gravity, Date()) else { return }
+        react(event)
+        report()
     }
 
     private func interrupted(_ message: String) {
-        guard flow != nil else { return }
+        guard coach != nil || isOpen else { return }
         problem = message
-        stop()
+        coach?.stop(Date())
+        finish()
+        close(keep: true)
     }
 
-    private func handle(_ event: WorkoutFlow.Event?) {
-        guard let event, let flow else { return }
-        let device = WKInterfaceDevice.current()
+    private func react(_ event: WorkoutFlow.Event?) {
         switch event {
-        case .setStarted:
-            counter = SquatCounter()
-            device.play(.start)
-        case .counted(let reps):
-            device.play(.click)
-            if flow.settings.speaks { voice.say(Format.spoken(reps)) }
-        case .setFinished:
-            device.play(.stop)
-            if flow.settings.speaks { voice.say("\(Format.spoken(flow.settings.reps)). 쉬세요") }
+        case .setStarted: play(.start)
+        case .counted: play(.click)
+        case .setFinished: play(.stop)
         case .workoutFinished:
-            device.play(.success)
-            if flow.settings.speaks { voice.say("운동 완료") }
+            if coach?.result != nil { play(.success) }
             finish()
+        case nil: break
         }
     }
 
+    private func play(_ haptic: WKHapticType) { WKInterfaceDevice.current().play(haptic) }
+
+    private func report() {
+        guard let snapshot = coach?.snapshot(Date()), let data = try? JSONEncoder().encode(snapshot) else { return }
+        lastSent = Date()
+        sensors.send(data) { [weak self] isSent in
+            if !isSent { self?.link.send(data) }
+        }
+    }
+
+    /// 운동이 끝났다. 기록을 먼저 안전하게 두고, 애플 건강에 남길지는 폰의 답을 기다린다.
     private func finish() {
+        guard deadline == nil else { return }
+        guard let workout = coach?.result else {
+            report()
+            return close(keep: false)
+        }
+        link.save(workout)
+        sensors.pauseMotion()
+        deadline = Date().addingTimeInterval(180)
+        report()
+    }
+
+    private func close(keep: Bool, then next: (() -> Void)? = nil) {
+        guard isOpen else { return }
         timer?.invalidate()
         timer = nil
-        let workout = flow?.workout(zones: zones)
-        flow = nil
-        result = workout
-        if let workout { save(workout) }
-        sensors.stop(keep: workout != nil) { [weak self] message in
+        isOpen = false
+        deadline = nil
+        let hasResult = coach?.result != nil
+        coach = nil
+        sensors.stop(keep: keep && hasResult) { [weak self] message in
             if let message { self?.problem = message }
+            next?()
         }
     }
 }

@@ -1,0 +1,324 @@
+import Combine
+import Foundation
+import UIKit
+
+/// 진행 중인 운동. 워치에서 온 상태로 화면을 만들고, 버튼을 워치에 전하고, 소리를 낸다.
+final class LiveWorkout: ObservableObject {
+    enum Stage: Equatable { case none, connecting, running, done }
+
+    @Published private(set) var stage = Stage.none
+    @Published private(set) var flow: WorkoutFlow?
+    @Published private(set) var heartRate: Int?
+    @Published private(set) var calories: Double?
+    @Published private(set) var isLost = false
+    /// 완료 화면에서 고치는 운동.
+    @Published var result: Workout?
+    /// 저장하지 않고 넘어간 운동. 잠시 되돌릴 수 있다.
+    @Published private(set) var undo: Workout?
+    @Published private(set) var watch = WatchLink.State.ready
+    @Published var problem: String?
+    /// 마지막으로 시작한 운동.
+    private(set) var plan: Plan?
+    /// 휴식을 시작할 때의 심박.
+    private(set) var restStart: Int?
+
+    private let library: Library
+    private let link = WatchLink()
+    private let sounds = Sounds()
+    private var mirror: Mirror?
+    private var timer: Timer?
+    private var began = Date()
+    private var finished: Date?
+    private var spokenLeft = 0
+    /// 화면을 떠난 뒤에도 워치가 받을 때까지 보내는 명령.
+    private var leftover: [(command: Command, until: Date)] = []
+    private var lastResend = Date.distantPast
+    private var discarding: DispatchWorkItem?
+
+    init(library: Library) {
+        self.library = library
+        link.onSnapshot = { [weak self] in self?.receive($0) }
+        link.onWorkout = { [weak self] in self?.library.receive($0) }
+        link.onState = { [weak self] in self?.watch = $0 }
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.settle()
+            }
+        }
+    }
+
+    var settings: Settings { library.settings }
+
+    /// 지금 시각을 워치 시계로 바꾼 값. `flow`에 묻는 시각은 모두 이것이다.
+    var now: Date { mirror?.watchTime(Date()) ?? Date() }
+
+    // MARK: 사용자 동작
+
+    func start(_ plan: Plan) {
+        guard stage == .none || stage == .done else { return }
+        settle()
+        reset()
+        self.plan = plan
+        mirror = Mirror(plan: plan)
+        stage = .connecting
+        began = Date()
+        sounds.start()
+        run()
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "fake") { return fake.start(plan) { [weak self] in self?.receive($0) } }
+        #endif
+        Task { @MainActor in
+            do {
+                try await link.open()
+            } catch {
+                guard self.stage == .connecting, self.mirror?.plan.id == plan.id else { return }
+                self.fail("워치에서 앱을 열지 못했습니다. 워치를 차고 잠금을 푼 뒤 다시 눌러 주세요. (\(error.localizedDescription))")
+            }
+        }
+    }
+
+    func cancel() {
+        send(.stop)
+        leave()
+    }
+
+    func togglePause() {
+        guard let flow else { return }
+        send(.setPaused(!flow.isPaused))
+        say(flow.isPaused ? "계속합니다" : "일시정지")
+    }
+
+    func adjust(_ change: Int) { send(.adjust(change)) }
+
+    func skipRest() { send(.skipRest) }
+
+    func stop() {
+        send(.stop)
+        if flow?.total == 0 { leave() }
+    }
+
+    func save() {
+        guard let result else { return }
+        library.keep(result)
+        send(.keep(true))
+        leave()
+    }
+
+    func skip() {
+        guard let result else { return }
+        undo = result
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.library.discard(result)
+            self.hand([Command(plan: result.id, set: 1, action: .keep(false))])
+            self.undo = nil
+            self.discarding = nil
+        }
+        discarding = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+        undoMirror = mirror
+        leave()
+    }
+
+    /// 되돌리기를 기다리지 않고 바로 버린다.
+    private func settle() {
+        guard let work = discarding else { return }
+        work.perform()
+        work.cancel()
+    }
+
+    func takeBack() {
+        guard let undo else { return }
+        discarding?.cancel()
+        discarding = nil
+        mirror = undoMirror
+        result = undo
+        self.undo = nil
+        stage = .done
+    }
+
+    private var undoMirror: Mirror?
+
+    // MARK: 진행
+
+    private func receive(_ snapshot: Snapshot) {
+        leftover.removeAll { snapshot.done.contains($0.command.id) }
+        guard mirror?.receive(snapshot, Date()) == true, stage != .done else { return }
+        if stage == .connecting { stage = .running }
+        heartRate = snapshot.heartRate ?? heartRate
+        calories = snapshot.calories ?? calories
+        refresh()
+    }
+
+    private func run() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    private func tick() {
+        let now = Date()
+        if now.timeIntervalSince(lastResend) > 1 {
+            lastResend = now
+            leftover.removeAll { $0.until < now }
+            for command in (mirror?.waiting ?? []) + leftover.map(\.command) { deliver(command) }
+        }
+        switch stage {
+        case .connecting:
+            if now.timeIntervalSince(began) > 45 {
+                fail("워치와 연결되지 않았습니다. 워치를 차고 잠금을 푼 뒤, 워치에서 맨몸스쿼트를 한 번 열고 다시 눌러 주세요.")
+            }
+        case .running:
+            let lost = mirror?.isLost(now) ?? false
+            if lost != isLost { isLost = lost }
+            refresh()
+        case .none, .done:
+            if leftover.isEmpty {
+                timer?.invalidate()
+                timer = nil
+            }
+        }
+    }
+
+    /// 화면을 새로 만들고, 달라진 것에 맞춰 소리를 낸다.
+    private func refresh() {
+        guard stage == .running, let new = mirror?.flow(Date()) else { return }
+        let old = flow
+        if new != old { flow = new }
+        if new.phase == .finished { return finish(new, after: old) }
+        let last = (old?.sets.count ?? 0, old?.isActive ?? false)
+        if new.sets.count > last.0 {
+            restStart = heartRate
+            chime(new.sets.last?.reps ?? 0, after: old?.reps ?? 0)
+            say("\(Format.spoken(new.sets.last?.reps ?? 0)). 쉬세요")
+        } else if new.isActive, !last.1 {
+            spokenLeft = .max
+            say("시작")
+        } else if new.isActive {
+            chime(new.reps, after: old?.reps ?? 0)
+            speakLeft(new)
+        }
+    }
+
+    private func chime(_ reps: Int, after old: Int) {
+        guard reps > old, settings.chimes else { return }
+        // 연결이 돌아와 여러 개가 한꺼번에 늘어도 한 번만 울린다.
+        sounds.rep(reps / 10 > old / 10 ? 10 : reps)
+    }
+
+    private func speakLeft(_ flow: WorkoutFlow) {
+        guard case .time(let whole) = flow.goal else { return }
+        let left = Int(flow.remaining(now).rounded(.up))
+        defer { spokenLeft = left }
+        guard left < spokenLeft, left < Int(whole), left > 0, left % 60 == 0 || left == 30 || left == 10 else { return }
+        say("\(Format.length(Double(left))) 남았습니다")
+    }
+
+    private func finish(_ flow: WorkoutFlow, after old: WorkoutFlow?) {
+        if finished == nil {
+            finished = Date()
+            if let last = flow.sets.last, let old, old.isActive { chime(last.reps, after: old.reps) }
+        }
+        // 워치의 전체 기록을 기다리되, 연결이 끊겼으면 폰에 있는 기록으로 끝낸다.
+        let waited = Date().timeIntervalSince(finished ?? Date())
+        guard let workout = mirror?.result ?? (waited > 4 ? flow.workout(calories: calories) : nil) else {
+            if waited > 4 { leave() }
+            return
+        }
+        library.hold(workout)
+        result = workout
+        // 아래 send가 이 함수를 다시 부르지 않게 먼저 끝낸다.
+        stage = .done
+        send(.received)
+        say("운동 완료")
+        sounds.stop()
+    }
+
+    // MARK: 내부
+
+    private func send(_ action: Command.Action) {
+        guard let command = mirror?.send(action, Date()) else { return }
+        deliver(command)
+        refresh()
+    }
+
+    private func deliver(_ command: Command) {
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "fake") { return fake.handle(command) }
+        #endif
+        link.send(command)
+    }
+
+    private func say(_ text: String) { if settings.speaks { sounds.say(text) } }
+
+    private func fail(_ message: String) {
+        problem = message
+        cancel()
+    }
+
+    private func leave() {
+        reset(keeping: mirror?.waiting ?? [])
+        stage = .none
+    }
+
+    private func hand(_ commands: [Command]) {
+        leftover += commands.map { ($0, Date().addingTimeInterval(20)) }
+        commands.forEach(deliver)
+        if !leftover.isEmpty, timer == nil { run() }
+    }
+
+    private func reset(keeping commands: [Command] = []) {
+        hand(commands.filter { if case .start = $0.action { return false } else { return true } })
+        sounds.stop()
+        mirror = nil
+        flow = nil
+        result = nil
+        heartRate = nil
+        calories = nil
+        restStart = nil
+        finished = nil
+        isLost = false
+    }
+
+    #if targetEnvironment(simulator)
+    private let fake = FakeWatch()
+
+    /// 화면 검사용: 워치 소식을 끊는다.
+    func loseForCheck() { fake.isSilent = true }
+    #endif
+}
+
+#if targetEnvironment(simulator)
+/// 화면 검사용 가짜 워치. 실제 세기 규칙을 그대로 돌린다. 실제 기기용 빌드에는 들어가지 않는다.
+final class FakeWatch {
+    private var coach: Coach?
+    private var timer: Timer?
+    private var squats = FakeSquats()
+    private var rate = 96.0
+    private var ticks = 0
+    var isSilent = false
+
+    func start(_ plan: Plan, report: @escaping (Snapshot) -> Void) {
+        coach = Coach(plan: plan, now: Date())
+        squats = FakeSquats()
+        rate = 96
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1 / SquatCounter.hz, repeats: true) { [weak self] _ in
+            guard let self, self.coach != nil else { return }
+            let now = Date(), value = self.squats.next()
+            _ = self.coach?.tick(now)
+            let event = self.coach?.motion(value.acceleration, value.gravity, now)
+            self.ticks += 1
+            if self.ticks % 50 == 0 {
+                self.rate += ((self.coach?.flow.isResting == true ? 100 : 156) - self.rate) * 0.04
+                self.coach?.heart(self.rate, now)
+            }
+            if !self.isSilent, event != nil || self.ticks % 25 == 0, let snapshot = self.coach?.snapshot(now) { report(snapshot) }
+        }
+    }
+
+    func handle(_ command: Command) {
+        _ = coach?.handle(command, Date())
+        if case .keep = command.action { coach = nil }
+    }
+}
+#endif

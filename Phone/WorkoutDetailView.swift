@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct WorkoutDetailView: View {
+    @Environment(\.theme) private var theme
     @EnvironmentObject private var library: Library
     @Environment(\.dismiss) private var dismiss
     @State private var isEditing = false
@@ -13,7 +14,7 @@ struct WorkoutDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     title(workout)
                     numbers(workout)
-                    section("세트") { SetTable(sets: workout.sets) }
+                    section("세트") { SetTable(sets: workout.sets, unit: workout.plan?.unit ?? "세트") }
                     if !workout.hearts.isEmpty {
                         section("심박수") { HeartCard(workout: workout) }
                     }
@@ -21,7 +22,7 @@ struct WorkoutDetailView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
-            .background(Color.black)
+            .background(theme.base)
             .navigationTitle(DayName.full(workout.start))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("편집") { isEditing = true } }
@@ -38,14 +39,14 @@ struct WorkoutDetailView: View {
 
     private func title(_ workout: Workout) -> some View {
         HStack(spacing: 14) {
-            SquatIcon(size: 38)
+            SquatIcon(size: 38, color: theme.accent)
                 .frame(width: 60, height: 60)
-                .background(Color.badge, in: Circle())
+                .background(theme.control, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("맨몸스쿼트").font(.title2.bold())
+                Text(workout.title).font(.title2.bold())
                 Text(DayName.hours(workout.start, workout.end))
                     .font(.subheadline)
-                    .foregroundStyle(Color.quiet)
+                    .foregroundStyle(theme.quiet)
             }
         }
     }
@@ -54,16 +55,16 @@ struct WorkoutDetailView: View {
         Grid(horizontalSpacing: 18, verticalSpacing: 14) {
             GridRow {
                 number("개수", "\(workout.reps)", "개", .white)
-                number("시간", Format.time(workout.duration), "", .clock)
+                number("시간", Format.time(workout.duration), "", .white)
             }
             Divider()
             GridRow {
-                number("평균 심박", workout.heartRate.map(String.init) ?? "–", "", .heart)
-                number("평균 속도", Format.pace(workout.pace), "초/개", .squat)
+                number("평균 심박", workout.heartRate.map(String.init) ?? "–", "", .white)
+                number("평균 속도", Format.pace(workout.pace), "초/개", .white)
             }
         }
         .padding(18)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
+        .background(theme.card, in: RoundedRectangle(cornerRadius: 22))
     }
 
     private func number(_ title: String, _ value: String, _ unit: String, _ color: Color) -> some View {
@@ -84,13 +85,15 @@ struct WorkoutDetailView: View {
             Text(title).font(.title3.bold())
             content()
                 .padding(18)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
+                .background(theme.card, in: RoundedRectangle(cornerRadius: 22))
         }
     }
 }
 
 private struct SetTable: View {
+    @Environment(\.theme) private var theme
     let sets: [Workout.Set]
+    let unit: String
 
     var body: some View {
         Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 11) {
@@ -99,11 +102,11 @@ private struct SetTable: View {
                 ForEach(["개수", "속도", "심박"], id: \.self) { Text($0).frame(maxWidth: .infinity, alignment: .trailing) }
             }
             .font(.footnote)
-            .foregroundStyle(Color.quiet)
+            .foregroundStyle(theme.quiet)
             ForEach(sets.indices, id: \.self) { i in
                 Divider()
                 GridRow {
-                    Text("\(i + 1)세트").gridColumnAlignment(.leading)
+                    Text("\(i + 1)\(unit)").gridColumnAlignment(.leading)
                     Text("\(sets[i].reps)개")
                     Text(sets[i].pace == nil ? "–" : "\(Format.pace(sets[i].pace))초")
                     Text(sets[i].heartRate.map(String.init) ?? "–")
@@ -115,6 +118,7 @@ private struct SetTable: View {
 }
 
 private struct HeartCard: View {
+    @Environment(\.theme) private var theme
     let workout: Workout
 
     var body: some View {
@@ -128,7 +132,7 @@ private struct HeartCard: View {
         VStack(spacing: 16) {
             Chart(workout.hearts, id: \.time) { heart in
                 LineMark(x: .value("시간", heart.time), y: .value("심박수", heart.rate))
-                    .foregroundStyle(Color.heart)
+                    .foregroundStyle(Color.zones[4])
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             .chartXScale(domain: 0...max(workout.duration, 1))
@@ -141,7 +145,7 @@ private struct HeartCard: View {
             Grid(horizontalSpacing: 10, verticalSpacing: 8) {
                 ForEach(times.indices.reversed(), id: \.self) { i in
                     GridRow {
-                        Text("\(i + 1)구간").gridColumnAlignment(.leading)
+                        Text(HeartZones.names[i]).gridColumnAlignment(.leading)
                         GeometryReader { area in
                             Capsule()
                                 .fill(times[i] > 0 ? Color.zones[i] : Color(white: 0.22))
@@ -176,7 +180,7 @@ private struct EditView: View {
             Form {
                 Section("실제로 한 개수") {
                     ForEach(draft.sets.indices, id: \.self) { i in
-                        Stepper("\(i + 1)세트 \(draft.sets[i].reps)개", value: $draft.sets[i].reps, in: 0...300)
+                        Stepper("\(i + 1)\(draft.plan?.unit ?? "세트") \(draft.sets[i].reps)개", value: $draft.sets[i].reps, in: 0...300)
                             .monospacedDigit()
                     }
                 }

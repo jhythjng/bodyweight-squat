@@ -1,21 +1,28 @@
+import HealthKit
 import SwiftUI
+import WatchKit
 
 @main
 struct WatchApp: App {
-    @StateObject private var link: PhoneLink
-    @StateObject private var trainer: Trainer
-
-    init() {
-        let link = PhoneLink()
-        _link = StateObject(wrappedValue: link)
-        _trainer = StateObject(wrappedValue: Trainer { link.save($0) })
-    }
+    @WKApplicationDelegateAdaptor private var delegate: WatchDelegate
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(link)
-                .environmentObject(trainer)
+                .environmentObject(delegate.link)
+                .environmentObject(delegate.trainer)
         }
+    }
+}
+
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    let link = PhoneLink()
+    private(set) lazy var trainer = Trainer(link: link)
+
+    func applicationDidFinishLaunching() { _ = trainer }
+
+    /// 폰에서 시작을 누르면 시스템이 이 앱을 열고 부른다.
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        DispatchQueue.main.async { self.trainer.open() }
     }
 }

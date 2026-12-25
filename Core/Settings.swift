@@ -1,16 +1,73 @@
 import Foundation
 
 struct Settings: Codable, Equatable {
+    enum Mode: String, Codable, CaseIterable {
+        case reps, interval, time, free
+    }
+
+    var theme = "sky"
     var dailyGoal = 100
+    var age = 40
+    var mode = Mode.reps
+    // 개수
     var reps = 20
     var sets = 3
     var rest = 60
+    // 인터벌
+    var work = 30
+    var pause = 30
+    var rounds = 8
+    // 시간(분)
+    var minutes = 5
+    /// 이어서 할 프로그램과 프로그램마다 끝낸 단계 수.
+    var program = Program.all[0].id
+    var steps: [String: Int] = [:]
     var speaks = true
+    var chimes = true
+    var staysAwake = true
 
-    static let dailyGoals = Array(stride(from: 10, through: 500, by: 10))
-    static let repChoices = Array(5...50)
-    static let setChoices = Array(1...10)
-    static let restChoices = Array(stride(from: 15, through: 180, by: 15))
+    init() {}
+
+    /// 새 항목이 생겨도 전에 저장한 설정을 그대로 읽는다.
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) {
+            if let old = try? saved.decodeIfPresent(T.self, forKey: key) { value = old }
+        }
+        read(.theme, &theme)
+        read(.dailyGoal, &dailyGoal)
+        read(.age, &age)
+        read(.mode, &mode)
+        read(.reps, &reps)
+        read(.sets, &sets)
+        read(.rest, &rest)
+        read(.work, &work)
+        read(.pause, &pause)
+        read(.rounds, &rounds)
+        read(.minutes, &minutes)
+        read(.program, &program)
+        read(.steps, &steps)
+        read(.speaks, &speaks)
+        read(.chimes, &chimes)
+        read(.staysAwake, &staysAwake)
+    }
+
+    var plan: Plan {
+        var plan: Plan
+        switch mode {
+        case .reps:
+            plan = Plan(title: "개수 운동", goals: Array(repeating: .reps(reps), count: sets), rest: Double(rest))
+        case .interval:
+            plan = Plan(title: "인터벌", goals: Array(repeating: .time(Double(work)), count: rounds), rest: Double(pause))
+        case .time:
+            plan = Plan(title: "\(minutes)분 운동", goals: [.time(Double(minutes * 60))])
+        case .free:
+            plan = Plan(title: "자유 운동", goals: [.free])
+        }
+        plan.age = age
+        plan.theme = theme
+        return plan
+    }
 }
 
 extension UserDefaults {

@@ -1,25 +1,42 @@
 import SwiftUI
 
+/// 워치 화면은 보기만 한다. 조작은 모두 아이폰에서 한다.
 struct RootView: View {
     @EnvironmentObject private var trainer: Trainer
     @EnvironmentObject private var link: PhoneLink
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
-            if let flow = trainer.flow {
-                WorkoutView(flow: flow)
-            } else if let result = trainer.result {
-                SummaryView(workout: result)
-            } else {
-                StartView()
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                if let coach = trainer.coach {
+                    LiveView(coach: coach, now: timeline.date)
+                } else {
+                    idle
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .tint(.white)
+        .onChange(of: scenePhase) { link.sendFiles() }
         .alert("확인해 주세요", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
             Text(trainer.problem ?? link.problem ?? "")
         }
+    }
+
+    private var idle: some View {
+        VStack(spacing: 10) {
+            if trainer.isOpening {
+                ProgressView()
+            } else {
+                SquatIcon(size: 44, color: .accent("sky"))
+                Text("아이폰에서\n시작하세요")
+                    .font(.system(size: 19, weight: .semibold))
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .clockRow { TopLabel(text: "스쿼트", color: .accent("sky")) }
     }
 
     private var hasProblem: Binding<Bool> {
@@ -35,105 +52,71 @@ struct RootView: View {
     }
 }
 
-private struct StartView: View {
-    @EnvironmentObject private var trainer: Trainer
-    @EnvironmentObject private var link: PhoneLink
-    @Environment(\.scenePhase) private var scenePhase
+private struct TopLabel: View {
+    let text: String
+    let color: Color
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text("맨몸스쿼트")
-                .font(.system(size: 22, weight: .semibold))
-            Text("\(link.settings.reps)개 × \(link.settings.sets)세트")
-                .font(.system(size: 15))
-                .foregroundStyle(Color.quiet)
-            Button {
-                trainer.start(link.settings)
-            } label: {
-                ZStack {
-                    Circle().fill(Color.action)
-                    if trainer.isStarting {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(.white)
-                            .offset(x: 3)
-                    }
-                }
-                .frame(maxWidth: 75, maxHeight: 75)
-            }
-            .buttonStyle(.plain)
-            .disabled(trainer.isStarting)
-            .accessibilityLabel("시작")
-            .padding(.vertical, 4)
-            Text("오늘 \(link.today)/\(link.settings.dailyGoal)개")
-                .font(.system(size: 15, weight: .semibold))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .offset(y: -16)
-        .ignoresSafeArea(edges: .bottom)
-        .clockRow { SquatIcon(size: 19) }
-        .onChange(of: scenePhase) { link.refresh() }
-        #if targetEnvironment(simulator)
-        .onAppear {
-            // 화면 검사용: simctl launch … -autostart YES -reps 5 -rest 8
-            let defaults = UserDefaults.standard
-            guard defaults.bool(forKey: "autostart") else { return }
-            var settings = link.settings
-            if defaults.integer(forKey: "reps") > 0 { settings.reps = defaults.integer(forKey: "reps") }
-            if defaults.integer(forKey: "rest") > 0 { settings.rest = defaults.integer(forKey: "rest") }
-            if defaults.integer(forKey: "sets") > 0 { settings.sets = defaults.integer(forKey: "sets") }
-            trainer.start(settings)
-        }
-        #endif
+        Text(text)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(color)
+            .fixedSize()
     }
 }
 
-private struct SummaryView: View {
-    @EnvironmentObject private var trainer: Trainer
-    let workout: Workout
+private struct LiveView: View {
+    let coach: Coach
+    let now: Date
+
+    private var flow: WorkoutFlow { coach.flow }
+    private var clock: String { Format.time(flow.remaining(now).rounded(.up)) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(tight("\(workout.reps)", -1))
-                        .font(.system(size: 64 * Layout.scale, weight: .semibold))
-                    Text("개")
-                        .font(.system(size: 20, weight: .semibold))
+        VStack(alignment: .leading, spacing: 4) {
+            Spacer(minLength: 0)
+            switch flow.phase {
+            case .ready:
+                number("\(Int(flow.remaining(now).rounded(.up)))", 104).frame(maxWidth: .infinity)
+            case .resting:
+                number(clock, 60)
+            case .finished:
+                number("\(flow.total)", 72, " 개")
+            case .active:
+                switch flow.goal {
+                case .reps(let goal): number("\(flow.reps)", 88, " /\(goal)")
+                case .time: number(clock, 60, " \(flow.reps)개")
+                case .free: number("\(flow.reps)", 88)
                 }
-                .frame(height: 60 * Layout.scale)
-                row("시간", Format.time(workout.duration), .clock)
-                row("평균 심박", workout.heartRate.map(String.init) ?? "–", .heart)
-                row("평균 속도", "\(Format.pace(workout.pace))초", .squat)
-                Button { trainer.closeSummary() } label: {
-                    WideLabel(text: "완료", color: Color(white: 0.17))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 6)
             }
-            .padding(.horizontal, 10)
-            .padding(.top, -8)
+            Spacer(minLength: 0)
+            if flow.phase != .finished, let rate = coach.heartRate {
+                HStack(spacing: 6) {
+                    Image(systemName: "heart.fill").font(.system(size: 22 * Layout.scale))
+                        .accessibilityLabel("심박수")
+                    Text("\(rate)").font(.system(size: 36 * Layout.scale, weight: .semibold)).monospacedDigit()
+                }
+                .foregroundStyle(Color.zones[HeartZones(age: flow.plan.age).index(Double(rate))])
+            }
         }
-        .clockRow {
-            Text("운동 완료")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.squat)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .clockRow { TopLabel(text: title, color: .accent(flow.plan.theme)) }
     }
 
-    private func row(_ title: String, _ value: String, _ color: Color) -> some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 15))
-                .foregroundStyle(Color.quiet)
-            Spacer()
-            Text(value)
-                .font(.system(size: 18, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(color)
+    private var title: String {
+        if flow.phase == .finished { return "운동 완료" }
+        if flow.isPaused { return "일시정지" }
+        if flow.isResting { return "휴식" }
+        return flow.plan.hasSets ? "\(flow.setNumber)/\(flow.plan.goals.count)\(flow.plan.unit)" : flow.plan.title
+    }
+
+    private func number(_ text: String, _ size: CGFloat, _ unit: String = "") -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(tight(text, -2)).font(.system(size: size * Layout.scale, weight: .semibold)).monospacedDigit()
+            Text(unit).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.quiet)
         }
-        .frame(height: 25 * Layout.scale)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .accessibilityElement(children: .combine)
     }
 }

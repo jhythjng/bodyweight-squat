@@ -3,19 +3,12 @@ import XCTest
 
 final class WorkoutFlowTests: XCTestCase {
     private let zero = Date(timeIntervalSince1970: 1_800_000_000)
-    private var settings = Settings()
-
-    override func setUp() {
-        settings = Settings()
-        settings.reps = 3
-        settings.sets = 2
-        settings.rest = 30
-    }
+    private let plan = Plan(title: "개수 운동", goals: [.reps(3), .reps(3)], rest: 30)
 
     private func at(_ seconds: Double) -> Date { zero.addingTimeInterval(seconds) }
 
     func testWholeWorkout() throws {
-        var flow = WorkoutFlow(settings: settings, now: zero)
+        var flow = WorkoutFlow(plan: plan, now: zero)
         XCTAssertNil(flow.rep(at(1)), "준비 중에는 세지 않는다")
         XCTAssertNil(flow.tick(at(2.9)))
         XCTAssertEqual(flow.tick(at(3)), .setStarted)
@@ -28,7 +21,7 @@ final class WorkoutFlowTests: XCTestCase {
         XCTAssertEqual(flow.phase, .resting(until: at(40)))
         XCTAssertEqual(flow.setNumber, 1)
         XCTAssertNil(flow.rep(at(12)), "쉬는 동안에는 세지 않는다")
-        flow.adjust(-1)
+        XCTAssertNil(flow.adjust(-1, at(13)))
         XCTAssertEqual(flow.sets[0].reps, 2)
         XCTAssertNil(flow.tick(at(39)))
         XCTAssertEqual(flow.tick(at(40)), .setStarted)
@@ -37,7 +30,7 @@ final class WorkoutFlowTests: XCTestCase {
         flow.heart(140, at(41))
         _ = flow.rep(at(42)); _ = flow.rep(at(43))
         XCTAssertEqual(flow.rep(at(44)), .workoutFinished)
-        let workout = try XCTUnwrap(flow.workout(zones: HeartZones(age: 30)))
+        let workout = try XCTUnwrap(flow.workout())
         XCTAssertEqual(workout.reps, 5)
         XCTAssertEqual(workout.duration, 44)
         XCTAssertEqual(workout.sets.map(\.pace), [2.5, 1])
@@ -46,7 +39,7 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
     func testPauseStopsCountingClockAndRest() {
-        var flow = WorkoutFlow(settings: settings, now: zero)
+        var flow = WorkoutFlow(plan: plan, now: zero)
         _ = flow.tick(at(3))
         _ = flow.rep(at(5))
         flow.pause(at(6))
@@ -65,7 +58,7 @@ final class WorkoutFlowTests: XCTestCase {
     }
 
     func testSkipRestAndStopEarly() throws {
-        var flow = WorkoutFlow(settings: settings, now: zero)
+        var flow = WorkoutFlow(plan: plan, now: zero)
         _ = flow.tick(at(3))
         for i in 0..<3 { _ = flow.rep(at(5 + Double(i))) }
         XCTAssertEqual(flow.skipRest(at(9)), .setStarted)
@@ -73,14 +66,62 @@ final class WorkoutFlowTests: XCTestCase {
         flow.stop(at(12))
         XCTAssertEqual(flow.phase, .finished)
         XCTAssertEqual(flow.elapsed(at(500)), 12)
-        XCTAssertEqual(try XCTUnwrap(flow.workout(zones: HeartZones(age: nil))).sets.map(\.reps), [3, 1])
+        XCTAssertEqual(try XCTUnwrap(flow.workout()).sets.map(\.reps), [3, 1])
     }
 
     func testEmptyWorkoutIsNotKept() {
-        var flow = WorkoutFlow(settings: settings, now: zero)
+        var flow = WorkoutFlow(plan: plan, now: zero)
         _ = flow.tick(at(3))
         flow.stop(at(20))
-        XCTAssertNil(flow.workout(zones: HeartZones(age: 30)))
+        XCTAssertNil(flow.workout())
+    }
+
+    func testTimedWorkout() throws {
+        var flow = WorkoutFlow(plan: Plan(title: "인터벌", goals: [.time(20), .time(20)], rest: 10), now: zero)
+        _ = flow.tick(at(3))
+        for i in 0..<5 { XCTAssertEqual(flow.rep(at(4 + Double(i))), .counted(i + 1)) }
+        XCTAssertEqual(flow.part(at(13)), 0.5)
+        flow.pause(at(13))
+        flow.resume(at(33))
+        XCTAssertEqual(flow.remaining(at(33)), 10)
+        XCTAssertEqual(flow.tick(at(43.05)), .setFinished)
+        XCTAssertEqual(flow.phase, .resting(until: at(53)), "늦게 확인해도 휴식은 제때 끝난다")
+        _ = flow.tick(at(53))
+        XCTAssertEqual(flow.progress(at(63)), 0.75)
+        XCTAssertEqual(flow.tick(at(73)), .workoutFinished)
+        let workout = try XCTUnwrap(flow.workout())
+        XCTAssertEqual(workout.sets.map(\.reps), [5, 0])
+        XCTAssertTrue(workout.passes)
+    }
+
+    func testFreeWorkoutGoesOnUntilStopped() throws {
+        var flow = WorkoutFlow(plan: Plan(title: "자유 운동", goals: [.free]), now: zero)
+        _ = flow.tick(at(3))
+        for i in 0..<150 { XCTAssertEqual(flow.rep(at(5 + Double(i))), .counted(i + 1)) }
+        flow.stop(at(200))
+        XCTAssertEqual(try XCTUnwrap(flow.workout()).reps, 150)
+    }
+
+    func testPlusFinishesTheSetAndMinusStopsAtZero() {
+        var flow = WorkoutFlow(plan: plan, now: zero)
+        _ = flow.tick(at(3))
+        XCTAssertNil(flow.adjust(-1, at(4)))
+        XCTAssertEqual(flow.reps, 0)
+        _ = flow.adjust(1, at(5)); _ = flow.adjust(1, at(6))
+        XCTAssertEqual(flow.adjust(1, at(7)), .setFinished)
+    }
+
+    func testPassingAStep() throws {
+        var flow = WorkoutFlow(plan: plan, now: zero)
+        _ = flow.tick(at(3))
+        for i in 0..<3 { _ = flow.rep(at(5 + Double(i))) }
+        _ = flow.skipRest(at(9))
+        _ = flow.rep(at(11)); _ = flow.rep(at(12))
+        flow.stop(at(13))
+        var workout = try XCTUnwrap(flow.workout())
+        XCTAssertFalse(workout.passes)
+        workout.sets[1].reps = 3
+        XCTAssertTrue(workout.passes, "개수를 바로잡으면 통과한다")
     }
 
     func testZones() {
@@ -97,7 +138,7 @@ final class WorkoutFlowTests: XCTestCase {
         XCTAssertEqual([1, 10, 20, 21, 35, 100].map(Format.spoken), ["하나", "열", "스물", "스물하나", "서른다섯", "100"])
     }
 
-    func testStoreAndTodayCount() throws {
+    func testStore() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = try WorkoutStore(folder: folder)
@@ -108,14 +149,6 @@ final class WorkoutFlowTests: XCTestCase {
         let old = make(50, at(-90_000 * 2)), first = make(20, zero), second = make(30, at(60))
         for workout in [old, second, first] { try store.save(workout) }
         XCTAssertEqual(store.load(), [second, first, old])
-
-        let watch = store.load()
-        XCTAssertEqual(PhoneState.today(nil, watch: watch, now: at(100)), 50)
-        // 폰이 first를 받아 19개로 고친 상태
-        let state = PhoneState(settings: Settings(), day: zero, reps: 19, known: [first.id])
-        XCTAssertEqual(PhoneState.today(state, watch: watch, now: at(100)), 49)
-        XCTAssertEqual(PhoneState.today(state, watch: [], now: at(90_000 * 2)), 0)
-        XCTAssertEqual(PhoneState(message: state.message), state)
 
         try store.delete(old.id)
         XCTAssertEqual(store.load().count, 2)
