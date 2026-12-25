@@ -11,6 +11,8 @@ final class Library: ObservableObject {
         didSet { if settings != oldValue { UserDefaults.standard.settings = settings } }
     }
     @Published var problem: String?
+    /// 게임 지도에서 보고 있는 세계. 그동안 화면을 그 세계의 테마로 바꾼다.
+    @Published var visiting: String?
 
     private var store: WorkoutStore?
     /// 완료 화면에서 저장할지 고르는 중인 운동. 고르기 전에 앱이 꺼지면 다음에 열 때 저장한다.
@@ -32,6 +34,11 @@ final class Library: ObservableObject {
             try? undecided?.delete(workout.id)
         }
         refresh()
+    }
+
+    /// 이 운동까지 더했을 때의 기록.
+    func records(with workout: Workout) -> Records {
+        Records(workouts.filter { $0.id != workout.id } + [workout], now: Date())
     }
 
     /// 날짜가 바뀌었을 수 있으므로 앱을 열 때도 부른다.

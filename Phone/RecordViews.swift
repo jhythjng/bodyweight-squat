@@ -73,36 +73,35 @@ struct LevelView: View {
     let back: () -> Void
 
     var body: some View {
-        let records = library.records
-        VStack(alignment: .leading, spacing: px(14)) {
-            BackTitle(title: "레벨 \(records.level)", back: back)
-            VStack(alignment: .leading, spacing: px(10)) {
-                HStack(alignment: .firstTextBaseline, spacing: px(4)) {
-                    Text(grouped(records.total)).text(54, .semibold).monospacedDigit()
-                    Text("개").text(16)
+        let level = library.records.level
+        VStack(alignment: .leading, spacing: px(12)) {
+            BackTitle(title: "레벨 \(level.number)", back: back)
+            HStack(spacing: px(14)) {
+                HeroPicture(theme: theme, level: level.number).frame(width: px(104), height: px(118))
+                VStack(alignment: .leading, spacing: px(6)) {
+                    Text(level.title).text(22, .bold)
+                    LevelBar(part: level.part)
+                    Text(level.left.map { "경험치 \(grouped($0)) 더 모으면 레벨 \(level.number + 1)" } ?? "가장 높은 레벨입니다")
+                        .text(14).foregroundStyle(theme.quiet)
                 }
-                GeometryReader { area in
-                    Capsule().fill(.white.opacity(0.13))
-                    Capsule().fill(theme.accent).frame(width: area.size.width * records.levelPart)
-                }
-                .frame(height: px(6))
-                Text(records.nextLevel.map { "\(grouped($0))개 더 하면 레벨 \(records.level + 1)입니다" } ?? "가장 높은 레벨입니다")
-                    .text(14).foregroundStyle(theme.quiet)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             VStack(spacing: 0) {
-                ForEach(Records.levels.indices, id: \.self) { i in
-                    if i > 0 { RowLine() }
+                ForEach(Level.rewards, id: \.level) { reward in
+                    if reward.level != Level.rewards[0].level { RowLine() }
+                    let isMine = level.number >= reward.level
                     HStack {
-                        Text("레벨 \(i + 1)").text(16, .bold).foregroundStyle(i == records.level - 1 ? theme.accent : .white)
+                        Text(reward.name).text(16, .bold).foregroundStyle(isMine ? theme.accent : .white)
                         Spacer()
-                        Text("\(grouped(Records.levels[i]))개부터").text(16).monospacedDigit()
+                        Text(isMine ? "받았습니다" : "레벨 \(reward.level)").text(16).monospacedDigit()
                     }
-                    .frame(minHeight: px(36.5))
+                    .frame(minHeight: px(34))
                     .accessibilityElement(children: .combine)
-                    .opacity(i < records.level ? 1 : 0.65)
                 }
             }
             .card(18, 4)
+            Text("스쿼트 한 개에 경험치 10. 프로그램 단계나 게임 스테이지를 끝까지 하면 더 받습니다.")
+                .text(14).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
     }
@@ -111,22 +110,38 @@ struct LevelView: View {
 struct MedalsView: View {
     @EnvironmentObject private var library: Library
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var chosen: String?
     let back: () -> Void
 
     var body: some View {
-        VStack(spacing: px(14)) {
-            BackTitle(title: "메달", back: back)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: px(12)), count: 2), spacing: px(12)) {
-                ForEach(library.records.medals) { medal in
-                    VStack(spacing: px(3)) {
-                        Badge(medal: medal, size: 78).padding(.bottom, px(5))
-                        Text(medal.name).text(16, .bold)
-                        Text(medal.isEarned ? "받았습니다" : medal.how).text(14).foregroundStyle(theme.quiet)
+        let medals = library.records.medals, shown = medals.first { $0.name == chosen } ?? medals.first { !$0.isEarned } ?? medals[0]
+        VStack(spacing: px(12)) {
+            BackTitle(title: "메달 \(medals.filter(\.isEarned).count)/\(medals.count)", back: back)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: px(8)), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: px(8)) {
+                ForEach(medals) { medal in
+                    Button { chosen = medal.name } label: {
+                        VStack(spacing: px(2)) {
+                            Badge(medal: medal, size: 56)
+                            Text(medal.name).text(13, .semibold)
+                            Text(medal.isEarned ? "받음" : "\(grouped(medal.now))/\(grouped(medal.goal))").text(13).foregroundStyle(theme.quiet).monospacedDigit()
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .card(4, 8)
+                        .overlay { if medal == shown { RoundedRectangle(cornerRadius: px(22)).strokeBorder(theme.accent, lineWidth: 2) } }
                     }
-                    .card(8, 15)
+                    .buttonStyle(Springy())
                     .accessibilityElement(children: .combine)
+                    .accessibilityHint(medal.how)
                 }
             }
+            VStack(spacing: px(7)) {
+                Text(shown.how).text(17, .bold)
+                LevelBar(part: min(1, Double(shown.now) / Double(shown.goal)))
+                Text(shown.isEarned ? "받았습니다" : "\(grouped(shown.goal - shown.now)) 남았습니다").text(14).foregroundStyle(theme.quiet)
+            }
+            .card(18, 12)
             Spacer(minLength: 0)
         }
     }

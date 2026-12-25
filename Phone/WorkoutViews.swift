@@ -69,7 +69,7 @@ private struct SetsLive: View {
                 .frame(minHeight: px(104), maxHeight: .infinity)
                 .overlay { FixButtons().padding(.horizontal, 0) }
                 .stageMark()
-            HeartCard()
+            LiveHeartCard()
             HStack {
                 number(Format.time(flow.elapsed(now)), "전체 시간")
                 number("\(flow.total)개", "전체 개수")
@@ -253,6 +253,7 @@ struct RestView: View {
 }
 
 struct DoneView: View {
+    @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -262,6 +263,7 @@ struct DoneView: View {
 
     var body: some View {
         if let workout = live.result {
+            let isGame = Game.stage(workout.plan) != nil
             let chosen = min(selected ?? workout.sets.count - 1, workout.sets.count - 1), unit = workout.plan?.unit ?? "세트"
             VStack(spacing: px(12)) {
                 Color.clear.frame(height: px(172))
@@ -270,8 +272,8 @@ struct DoneView: View {
                         Color.clear.preference(key: CelebrationKey.self, value: CGPoint(x: frame.midX, y: frame.midY))
                     })
                 VStack(spacing: px(2)) {
-                    Text("잘하셨습니다").text(32, .bold).accessibilityAddTraits(.isHeader)
-                    Text(workout.title + (workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : ""))
+                    Text(isGame ? workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" : "잘하셨습니다").lineLimit(1).minimumScaleFactor(0.7).text(32, .bold).accessibilityAddTraits(.isHeader)
+                    Text(workout.title + (isGame ? "" : workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : gained(workout)))
                         .text(14).foregroundStyle(theme.quiet)
                 }
                 HStack {
@@ -280,7 +282,7 @@ struct DoneView: View {
                     big("\(Int(workout.energy.rounded()))", "칼로리")
                 }
                 Spacer(minLength: 0)
-                if !workout.hearts.isEmpty { hearts(workout) }
+                if isGame { GameReward(workout: workout) } else if !workout.hearts.isEmpty { hearts(workout) }
                 VStack(spacing: px(9)) {
                     HStack {
                         RoundButton(symbol: "minus", label: "\(chosen + 1)\(unit) 한 개 빼기") { change(chosen, -1) }
@@ -301,6 +303,11 @@ struct DoneView: View {
             .onAppear { withAnimation(isStill ? nil : .easeOut(duration: 1.2).delay(0.3)) { shown = workout.reps } }
             .onChange(of: workout.reps) { shown = workout.reps }
         }
+    }
+
+    private func gained(_ workout: Workout) -> String {
+        let old = library.records.level.number, new = library.records(with: workout).level.number
+        return " · 경험치 +\(Game.xp(workout))" + (new > old ? " · 레벨 \(new) 달성!" : "")
     }
 
     private func change(_ index: Int, _ step: Int) {
@@ -428,7 +435,7 @@ extension LiveWorkout {
     var kcal: Int { Int((calories ?? Double(flow?.total ?? 0) * 0.35).rounded()) }
 }
 
-private extension View {
+extension View {
     /// 사람이 설 자리를 풍경에 알린다.
     func stageMark() -> some View {
         background(GeometryReader { Color.clear.preference(key: StageKey.self, value: $0.frame(in: .global)) })
@@ -436,7 +443,7 @@ private extension View {
 }
 
 /// 숫자가 바뀔 때 통 튄다.
-private struct Pop: ViewModifier {
+struct Pop: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var isStill
     let value: Int
 
@@ -462,7 +469,7 @@ private struct FixButtons: View {
     }
 }
 
-private struct ConnectionLabel: View {
+struct ConnectionLabel: View {
     @EnvironmentObject private var live: LiveWorkout
 
     var body: some View {
@@ -473,7 +480,7 @@ private struct ConnectionLabel: View {
     }
 }
 
-private struct LostNote: View {
+struct LostNote: View {
     var body: some View {
         Text("워치가 세는 중, 연결되면 맞춥니다")
             .text(14)
@@ -612,7 +619,7 @@ private struct BeatingHeart: View {
     }
 }
 
-private struct HeartCard: View {
+struct LiveHeartCard: View {
     @EnvironmentObject private var live: LiveWorkout
 
     var body: some View {
@@ -724,7 +731,7 @@ struct HeartTrace: View {
     }
 }
 
-private struct SmallNumber: View {
+struct SmallNumber: View {
     let value: String
     let name: String
 
@@ -739,7 +746,7 @@ private struct SmallNumber: View {
 }
 
 /// 종료와 일시정지. 휴식 중에는 바로 시작이 붙는다.
-private struct Controls: View {
+struct Controls: View {
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
     @Binding var isAsking: Bool

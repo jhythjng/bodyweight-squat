@@ -120,8 +120,9 @@ final class Trainer: ObservableObject {
     private func react(_ event: WorkoutFlow.Event?) {
         switch event {
         case .setStarted: play(.start)
-        case .counted: play(.click)
-        case .setFinished: play(.stop)
+        // 움직이는 손목에서는 약한 진동(.click)이 느껴지지 않아 가장 뚜렷한 것을 쓴다.
+        case .counted: play(.notification)
+        case .setFinished: play(.success)
         case .workoutFinished:
             if coach?.result != nil { play(.success) }
             finish()
@@ -129,7 +130,15 @@ final class Trainer: ObservableObject {
         }
     }
 
-    private func play(_ haptic: WKHapticType) { WKInterfaceDevice.current().play(haptic) }
+    private func play(_ haptic: WKHapticType) {
+        // 진동이 막히는 상태였는지 나중에 확인할 수 있게 횟수를 남긴다. 0 앞, 1 멈춤, 2 뒤.
+        let key = "haptics\(WKApplication.shared().applicationState.rawValue)"
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
+        WKInterfaceDevice.current().play(haptic)
+    }
+
+    /// 한 개를 셀 때와 같은 진동을 시험한다.
+    func testHaptic() { play(.notification) }
 
     private func report() {
         guard let snapshot = coach?.snapshot(Date()), let data = try? JSONEncoder().encode(snapshot) else { return }

@@ -3,13 +3,14 @@ import Foundation
 /// 저장한 운동으로 만드는 숫자. 날짜마다 더한 개수의 마지막 칸이 오늘이다.
 struct Records: Equatable {
     static let days = 126
-    static let levels = [0, 100, 500, 1_000, 2_500, 5_000, 10_000, 20_000, 50_000, 100_000]
 
     struct Medal: Equatable, Identifiable {
         var name: String
         var how: String
         var mark: String
-        var isEarned: Bool
+        var now: Int
+        var goal: Int
+        var isEarned: Bool { now >= goal }
         var id: String { name }
     }
 
@@ -20,6 +21,9 @@ struct Records: Equatable {
     /// 하루도 빠지지 않고 이어 온 날. 오늘 아직 하지 않았으면 어제까지 센다.
     let streak: Int
     let longest: Int
+    let level: Level
+    /// 깬 스테이지마다 가장 많이 받은 별.
+    let stars: [Int: Int]
 
     init(_ workouts: [Workout], now: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
@@ -45,27 +49,40 @@ struct Records: Equatable {
             previous = ago
         }
         longest = most
+        level = Level(xp: workouts.reduce(0) { $0 + Game.xp($1) })
+        var stars: [Int: Int] = [:]
+        for workout in workouts where workout.passes {
+            guard let stage = Game.stage(workout.plan) else { continue }
+            stars[stage.id] = max(stars[stage.id] ?? 0, Game.stars(workout).filter { $0 }.count)
+        }
+        self.stars = stars
     }
 
     var today: Int { daily.last ?? 0 }
 
-    /// 1부터.
-    var level: Int { Self.levels.filter { total >= $0 }.count }
-    var nextLevel: Int? { Self.levels.indices.contains(level) ? Self.levels[level] - total : nil }
-    var levelPart: Double {
-        guard Self.levels.indices.contains(level) else { return 1 }
-        let low = Self.levels[level - 1]
-        return Double(total - low) / Double(Self.levels[level] - low)
-    }
+    /// 다음에 도전할 스테이지. 다 깼으면 마지막이다.
+    var nextStage: Int { Game.stages.first { stars[$0.id] == nil }?.id ?? Game.stages.count - 1 }
+
+    func isOpen(_ stage: Int) -> Bool { stage == 0 || stars[stage] != nil || stars[stage - 1] != nil }
 
     var medals: [Medal] {
-        [
-            Medal(name: "첫 스쿼트", how: "한 번이라도 하기", mark: "1", isEarned: total > 0),
-            Medal(name: "하루 50개", how: "하루에 50개", mark: "50", isEarned: best >= 50),
-            Medal(name: "하루 100개", how: "하루에 100개", mark: "100", isEarned: best >= 100),
-            Medal(name: "7일 연속", how: "일주일 매일 하기", mark: "7", isEarned: longest >= 7),
-            Medal(name: "누적 1,000개", how: "모두 더해 1,000개", mark: "1천", isEarned: total >= 1_000),
-            Medal(name: "누적 5,000개", how: "모두 더해 5,000개", mark: "5천", isEarned: total >= 5_000),
+        let sum = stars.values.reduce(0, +)
+        return [
+            Medal(name: "첫 스쿼트", how: "한 번이라도 하기", mark: "1", now: total, goal: 1),
+            Medal(name: "하루 50개", how: "하루에 50개", mark: "50", now: best, goal: 50),
+            Medal(name: "하루 100개", how: "하루에 100개", mark: "100", now: best, goal: 100),
+            Medal(name: "하루 200개", how: "하루에 200개", mark: "200", now: best, goal: 200),
+            Medal(name: "7일 연속", how: "일주일 매일 하기", mark: "7일", now: longest, goal: 7),
+            Medal(name: "30일 연속", how: "한 달 매일 하기", mark: "30일", now: longest, goal: 30),
+            Medal(name: "누적 1천", how: "모두 더해 1,000개", mark: "1천", now: total, goal: 1_000),
+            Medal(name: "누적 1만", how: "모두 더해 10,000개", mark: "1만", now: total, goal: 10_000),
+            Medal(name: "첫 승리", how: "게임 스테이지 하나 깨기", mark: "승", now: stars.count, goal: 1),
+        ] + Game.worlds.enumerated().map { i, world in
+            Medal(name: "\(world.name) 정복", how: "\(world.name)의 대장 이기기", mark: ["숲", "바다", "하늘", "도시", "화산"][i],
+                  now: stars[i * Game.size + Game.size - 1] == nil ? 0 : 1, goal: 1)
+        } + [
+            Medal(name: "별 30개", how: "게임에서 별 30개", mark: "★30", now: sum, goal: 30),
+            Medal(name: "별 모두", how: "게임에서 별 75개", mark: "★75", now: sum, goal: Game.stages.count * 3),
         ]
     }
 }

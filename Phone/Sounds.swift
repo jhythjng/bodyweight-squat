@@ -18,6 +18,7 @@ final class Sounds {
     private lazy var power = make([60, 64, 67, 69, 72, 62, 66, 69, 71, 74, 64, 68, 71, 73, 76, 80, 83, 88].enumerated().map {
         (440 * pow(2, (Double($1) - 62) / 12), Double($0) * 0.043, $0 == 17 ? 0.42 : 0.11, 0.2)
     })
+    private lazy var win = make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)])
     private var isOn = false
 
     init() {
@@ -58,9 +59,14 @@ final class Sounds {
         }
     }
 
-    func rep(_ number: Int) {
+    func rep(_ number: Int) { play(number % 10 == 0 ? power : coin) }
+
+    /// 게임에서 상대를 쓰러뜨렸을 때.
+    func victory() { play(win) }
+
+    private func play(_ sound: AVAudioPCMBuffer?) {
         if !engine.isRunning { start() }
-        guard engine.isRunning, let sound = number % 10 == 0 ? power : coin else { return }
+        guard engine.isRunning, let sound else { return }
         player.scheduleBuffer(sound, at: nil, options: .interrupts)
         if !player.isPlaying { player.play() }
     }

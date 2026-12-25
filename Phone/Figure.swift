@@ -9,7 +9,8 @@ enum Figure {
     private static func mix(_ a: P, _ b: P, _ u: Double) -> P { (a.0 + (b.0 - a.0) * u, a.1 + (b.1 - a.1) * u) }
 
     /// 가운데가 (0, 0)이고 한 변이 `size`인 칸에 그린다.
-    static func draw(_ outer: Pen, _ theme: Theme, squat: Double, arms: Double, size: Double, raised: Bool) {
+    static func draw(_ outer: Pen, _ theme: Theme, squat: Double, arms: Double, size: Double, raised: Bool,
+                     level: Int = 1, swing: Double = 0, time: Double = 0) {
         let box = raised ? (x: -3.0, y: -26.0, w: 220.0, h: 246.0) : (x: 10, y: 0, w: 200, h: 220)
         let k = size / box.h
         outer.moved(-(box.x + box.w / 2) * k, -(box.y + box.h / 2) * k, scale: k) { pen in
@@ -22,6 +23,16 @@ enum Figure {
             }
             let skin = Color(0xdba27f), shade = Color(0xa9775a)
             pen.oval(102, 213, 66, 5, .white.opacity(0.08))
+            let isGold = level >= 16
+            if level >= 6 {
+                // 망토는 등 뒤로 펄럭인다.
+                let w = 7 * sin(time * 4), neck = j[3], hip = j[2]
+                pen.fill(Pen.shape((neck.0 + 4, neck.1 - 8)) {
+                    $0.addQuadCurve(to: CGPoint(x: hip.0 - 44 + w, y: hip.1 + 34), control: CGPoint(x: neck.0 - 34, y: neck.1 + 20))
+                    $0.addQuadCurve(to: CGPoint(x: hip.0 + 4, y: hip.1 + 20), control: CGPoint(x: hip.0 - 18, y: hip.1 + 24 + w))
+                    $0.closeSubpath()
+                }, Color(0xd42f45))
+            }
             limb((90, 207), (116, 207), Color(0x8d8d95), 11, 12)
             limb(j[0], j[1], shade, 15, 12)
             limb(j[1], j[2], Color(0x232329), 23, 12)
@@ -30,7 +41,8 @@ enum Figure {
             limb((88, 207), (114, 207), .white, 12)
             limb(j[0], j[1], skin, 16)
             limb(j[1], j[2], Color(0x3d3d47), 25)
-            limb(j[2], j[3], theme.shirt, 33)
+            limb(j[2], j[3], isGold ? Color(0xf2b632) : theme.shirt, 33)
+            if isGold { limb(mix(j[2], j[3], 0.12), mix(j[2], j[3], 0.2), Color(0x9a5f12), 30) }
             limb(j[3], j[4], skin, 12)
             pen.oval(j[4].0, j[4].1, 15, 15, skin)
             pen.moved(j[4].0, j[4].1) { pen in
@@ -41,8 +53,54 @@ enum Figure {
                     $0.addQuadCurve(to: CGPoint(x: -15, y: 1), control: CGPoint(x: -14, y: 8))
                 }, Color(0x2a1c17))
             }
-            limb(j[3], j[5], theme.sleeve, 14)
+            headgear(pen, j[4], level, time)
+            if level >= 2 { sword(pen, j[6], level, swing, time) }
+            limb(j[3], j[5], isGold ? Color(0xd99a1e) : theme.sleeve, 14)
             limb(j[5], j[6], skin, 11)
+        }
+    }
+}
+
+/// 레벨에 따라 갖추는 장비. 자리는 `Level.rewards`와 맞춘다.
+private extension Figure {
+    static func headgear(_ pen: Pen, _ head: (Double, Double), _ level: Int, _ t: Double) {
+        guard level >= 4 else { return }
+        pen.moved(head.0, head.1) { pen in
+            if level >= 12 {
+                let metal = Color(level >= 16 ? 0xf2b632 : 0xb9c4d6)
+                pen.fill(Pen.shape((-17, 3)) {
+                    $0.addArc(center: .zero, radius: 17, startAngle: .degrees(170), endAngle: .degrees(-12), clockwise: false)
+                    $0.addLine(to: CGPoint(x: 4, y: -5))
+                    $0.addLine(to: CGPoint(x: -4, y: 9))
+                    $0.closeSubpath()
+                }, metal)
+                if level < 25 { pen.stroke(Pen.shape((-14, -14)) { $0.addQuadCurve(to: CGPoint(x: -24, y: -6), control: CGPoint(x: -24, y: -26)) }, 7, Color(0xd42f45)) }
+            } else {
+                pen.line([(-14, -5), (14, -7)], 6, Color(0xd42f45), butt: true)
+                pen.line([(-14, -5), (-26, 1 + 3 * sin(t * 5))], 4.5, Color(0xd42f45))
+            }
+            if level >= 25 {
+                pen.fill(Pen.shape((-14, -13)) {
+                    $0.addLines([(-14, -13), (-17, -30), (-7, -21), (0, -34), (7, -21), (16, -30), (13, -13)].map { CGPoint(x: $0.0, y: $0.1) })
+                    $0.closeSubpath()
+                }, Color(0xffd23f))
+            }
+        }
+    }
+
+    static func sword(_ pen: Pen, _ hand: (Double, Double), _ level: Int, _ swing: Double, _ t: Double) {
+        pen.moved(hand.0, hand.1, turn: 0.5 + swing) { pen in
+            let (blade, length): (Color, Double) = level >= 20 ? (Color(0xff7a2b), 76) : level >= 9 ? (Color(0xdfe8f5), 70) : (Color(0xb98a55), 58)
+            if level >= 20 {
+                for i in 0..<4 { pen.oval(3 * sin(t * 11 + Double(i)), -22 - Double(i) * 16, 11 - Double(i) * 1.6, 13, Color(0xffc04d, 0.4)) }
+            }
+            pen.fill(Pen.shape((-5, -8)) {
+                $0.addLines([(-5, -8), (-5, -length + 9), (0, -length), (5, -length + 9), (5, -8)].map { CGPoint(x: $0.0, y: $0.1) })
+                $0.closeSubpath()
+            }, blade)
+            pen.line([(0, -12), (0, -length + 12)], 1.6, .white.opacity(0.6))
+            pen.line([(-12, -8), (12, -8)], 6, Color(level >= 9 ? 0xf2b632 : 0x7a5230))
+            pen.line([(0, -6), (0, 9)], 6, Color(0x5a3a22))
         }
     }
 }
@@ -133,6 +191,7 @@ struct Celebration: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var start = Date()
     let theme: Theme
+    var level = 1
     /// 사람이 설 곳의 가운데(화면 좌표).
     let center: CGPoint
 
@@ -172,7 +231,7 @@ struct Celebration: View {
         body.g.rotate(by: .degrees(jumps ? sin(j * 3.9) * 5 * power : 0))
         body.g.scaleBy(x: 1 + press * 0.12, y: 1 - press * 0.13)
         body.g.translateBy(x: 0, y: -58 - hop)
-        Figure.draw(body, theme, squat: max(0, 1 - up, press * 0.35), arms: arms - wave * 0.16, size: 126, raised: true)
+        Figure.draw(body, theme, squat: max(0, 1 - up, press * 0.35), arms: arms - wave * 0.16, size: 126, raised: true, level: level, time: t)
     }
 
     private func confetti(_ pen: Pen, _ t: Double) {

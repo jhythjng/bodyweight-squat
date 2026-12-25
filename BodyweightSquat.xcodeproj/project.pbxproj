@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CA849FB3C9D01C3200EFF233 /* GameViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5D2F026E2AE65CE80E8711 /* GameViews.swift */; };
+		F0AD9BBAC30BC3C7694526E7 /* Battle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B449996A0F33825DF4BCED1 /* Battle.swift */; };
+		E805F125DD2CD5DBB0782BC3 /* Monsters.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8C504981A7678633850C68 /* Monsters.swift */; };
+		0905F3CBCEAA5F3DB52E8BB7 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320B918B7D5980EB9A4B2F04 /* Game.swift */; };
+		FFA768F56950F50A9C49CB77 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320B918B7D5980EB9A4B2F04 /* Game.swift */; };
 		00CD1BD96CF41F233379BC62 /* WorkoutDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E93C06942A42005746AE9D4 /* WorkoutDetailView.swift */; };
 		1088D572FA6977078CB3B005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 769D6EE1D0A85F562E125C35 /* Assets.xcassets */; };
 		12AEE9D306820EA567FBC2E1 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */; };
@@ -103,7 +108,11 @@
 		991B2463528EA1F52DC2155E /* Plan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		7F2FAD2638652B27F40F069C /* Live.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Live.swift; sourceTree = "<group>"; };
 		F711D6CF7D8C41FA5B25F0D0 /* Records.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Records.swift; sourceTree = "<group>"; };
+		320B918B7D5980EB9A4B2F04 /* Game.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
 		7CFFAE12D0042E70597E9E14 /* Climb.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Climb.swift; sourceTree = "<group>"; };
+		EE5D2F026E2AE65CE80E8711 /* GameViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameViews.swift; sourceTree = "<group>"; };
+		2B449996A0F33825DF4BCED1 /* Battle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Battle.swift; sourceTree = "<group>"; };
+		DD8C504981A7678633850C68 /* Monsters.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Monsters.swift; sourceTree = "<group>"; };
 		561104D42340F11AD62D2F29 /* Figure.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Figure.swift; sourceTree = "<group>"; };
 		AF8584ED5B3B31ABFF79A90F /* LiveWorkout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkout.swift; sourceTree = "<group>"; };
 		AB9196415689B1059849D0CD /* Look.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Look.swift; sourceTree = "<group>"; };
@@ -158,6 +167,7 @@
 			isa = PBXGroup;
 			children = (
 				F711D6CF7D8C41FA5B25F0D0 /* Records.swift */,
+				320B918B7D5980EB9A4B2F04 /* Game.swift */,
 				7F2FAD2638652B27F40F069C /* Live.swift */,
 				991B2463528EA1F52DC2155E /* Plan.swift */,
 				40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */,
@@ -188,6 +198,9 @@
 				AF8584ED5B3B31ABFF79A90F /* LiveWorkout.swift */,
 				561104D42340F11AD62D2F29 /* Figure.swift */,
 				7CFFAE12D0042E70597E9E14 /* Climb.swift */,
+				EE5D2F026E2AE65CE80E8711 /* GameViews.swift */,
+				2B449996A0F33825DF4BCED1 /* Battle.swift */,
+				DD8C504981A7678633850C68 /* Monsters.swift */,
 				769D6EE1D0A85F562E125C35 /* Assets.xcassets */,
 				847E3A9B443C38F2DE300613 /* Library.swift */,
 				68B5A9C44FCF9A7D5E8C231C /* PhoneApp.swift */,
@@ -319,6 +332,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0905F3CBCEAA5F3DB52E8BB7 /* Game.swift in Sources */,
 				3D286D39B08ED5F49C68FD40 /* Records.swift in Sources */,
 				7E1AD7BD327B0C7296E7ACE8 /* Live.swift in Sources */,
 				72A2501D2549AAD346AB78CF /* Plan.swift in Sources */,
@@ -342,6 +356,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CA849FB3C9D01C3200EFF233 /* GameViews.swift in Sources */,
+				F0AD9BBAC30BC3C7694526E7 /* Battle.swift in Sources */,
+				E805F125DD2CD5DBB0782BC3 /* Monsters.swift in Sources */,
+				FFA768F56950F50A9C49CB77 /* Game.swift in Sources */,
 				41C1557EB065DC4A3385E019 /* WorkoutViews.swift in Sources */,
 				004B7AEBD7A14349ED527BF9 /* WatchLink.swift in Sources */,
 				09881B7072ADFB11AB2223F9 /* Themes.swift in Sources */,

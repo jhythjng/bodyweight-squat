@@ -188,8 +188,13 @@ final class LiveWorkout: ObservableObject {
         let last = (old?.sets.count ?? 0, old?.isActive ?? false)
         if new.sets.count > last.0 {
             restStart = heartRate
-            chime(new.sets.last?.reps ?? 0, after: old?.reps ?? 0)
-            say("\(Format.spoken(new.sets.last?.reps ?? 0)). 쉬세요")
+            if Game.stage(new.plan) != nil {
+                if settings.chimes { sounds.victory() }
+                say("처치했습니다. 쉬세요")
+            } else {
+                chime(new.sets.last?.reps ?? 0, after: old?.reps ?? 0)
+                say("\(Format.spoken(new.sets.last?.reps ?? 0)). 쉬세요")
+            }
         } else if new.isActive, !last.1 {
             spokenLeft = .max
             say("시작")
@@ -216,7 +221,9 @@ final class LiveWorkout: ObservableObject {
     private func finish(_ flow: WorkoutFlow, after old: WorkoutFlow?) {
         if finished == nil {
             finished = Date()
-            if let last = flow.sets.last, let old, old.isActive { chime(last.reps, after: old.reps) }
+            if Game.stage(flow.plan) != nil, flow.isComplete {
+                if settings.chimes { sounds.victory() }
+            } else if let last = flow.sets.last, let old, old.isActive { chime(last.reps, after: old.reps) }
         }
         // 워치의 전체 기록을 기다리되, 연결이 끊겼으면 폰에 있는 기록으로 끝낸다.
         let waited = Date().timeIntervalSince(finished ?? Date())
@@ -229,7 +236,7 @@ final class LiveWorkout: ObservableObject {
         // 아래 send가 이 함수를 다시 부르지 않게 먼저 끝낸다.
         stage = .done
         send(.received)
-        say("운동 완료")
+        say(Game.stage(flow.plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
         sounds.stop()
     }
 

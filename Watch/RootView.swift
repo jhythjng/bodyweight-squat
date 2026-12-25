@@ -26,14 +26,17 @@ struct RootView: View {
     }
 
     private var idle: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             if trainer.isOpening {
                 ProgressView()
             } else {
-                SquatIcon(size: 44, color: .accent("sky"))
+                SquatIcon(size: 34, color: .accent("sky"))
                 Text("아이폰에서\n시작하세요")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .multilineTextAlignment(.center)
+                    .fixedSize()
+                Button("진동 시험") { trainer.testHaptic() }
+                    .font(.system(size: 17, weight: .semibold))
             }
         }
         .clockRow { TopLabel(text: "스쿼트", color: .accent("sky")) }

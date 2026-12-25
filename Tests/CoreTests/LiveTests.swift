@@ -146,10 +146,9 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(records.daily.count, 126)
         XCTAssertEqual(Array(records.daily.suffix(5)), [50, 0, 20, 60, 0])
         XCTAssertEqual([records.total, records.best, records.streak, records.longest], [140, 60, 2, 2])
-        XCTAssertEqual([records.level, records.nextLevel], [2, 360])
-        XCTAssertEqual(records.levelPart, 0.1)
+        XCTAssertEqual(records.level.xp, records.total * 10)
         XCTAssertEqual(Records(list + [made(0, 5)], now: now, calendar: utc).streak, 3)
         XCTAssertEqual(records.medals.filter(\.isEarned).map(\.mark), ["1", "50"])
-        XCTAssertEqual(Records([], now: now).level, 1)
+        XCTAssertEqual(Records([], now: now).level.number, 1)
     }
 }

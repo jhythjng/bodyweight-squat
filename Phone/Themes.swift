@@ -29,7 +29,7 @@ struct Theme: Identifiable, Equatable {
 
     static func == (a: Theme, b: Theme) -> Bool { a.id == b.id }
 
-    static func of(_ id: String) -> Theme { all.first { $0.id == id } ?? all[0] }
+    static func of(_ id: String) -> Theme { (all + [fire]).first { $0.id == id } ?? all[0] }
 
     var ringGradient: Gradient { Gradient(stops: ring.map { .init(color: Color($0.1), location: $0.0) }) }
 
@@ -60,8 +60,25 @@ struct Theme: Identifiable, Equatable {
         return theme
     }
 
-    private var cardHex: UInt32 { ["water": 0x05303f, "wood": 0x0f2a1f, "city": 0x1a1140][id] ?? 0x10234a }
-    private var tabHex: UInt32 { ["water": 0x08394a, "wood": 0x143526, "city": 0x22174f][id] ?? 0x132850 }
+    private var cardHex: UInt32 { ["water": 0x05303f, "wood": 0x0f2a1f, "city": 0x1a1140, "fire": 0x35151b][id] ?? 0x10234a }
+    private var tabHex: UInt32 { ["water": 0x08394a, "wood": 0x143526, "city": 0x22174f, "fire": 0x421c22][id] ?? 0x132850 }
+
+    /// 게임의 마지막 세계. 설정에서는 고르지 않는다.
+    static let fire: Theme = {
+        var theme = all[0]
+        theme.id = "fire"
+        theme.name = "화산"
+        theme.onAccent = Color(0x2a0e00)
+        theme.card = Color(0x35151b, 0.92)
+        theme.control = Color(0x5c2a2e)
+        theme.base = Color(0x16070a)
+        theme.quiet = Color(0xdcb4a8)
+        theme.tab = Color(0x421c22, 0.95)
+        theme.star = Color(0xffe066)
+        theme.menu = 0.5
+        theme.sky = [[0x1c0a14, 0x5a1c22, 0xb0402a], [0x1c0a14, 0x5a1c22, 0xb0402a]]
+        return theme
+    }()
 
     static let all = [
         Theme(id: "sky", name: "하늘", onAccent: Color(0x241500), card: Color(0x10234a, 0.91), control: Color(0x1f3a6e),

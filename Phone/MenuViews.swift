@@ -26,7 +26,7 @@ struct HomeView: View {
                 }
                 VStack(alignment: .leading, spacing: px(10)) {
                     fact("\(records.streak)일", "연속으로 했습니다") { page = .stats }
-                    fact("레벨 \(records.level)", records.nextLevel.map { "\(grouped($0))개 더 하면 다음" } ?? "가장 높은 레벨입니다") { page = .level }
+                    fact("레벨 \(records.level.number)", records.level.left.map { "경험치 \(grouped($0)) 더 모으면 다음" } ?? "가장 높은 레벨입니다") { page = .level }
                 }
             }
             .padding(.horizontal, px(4))
@@ -50,7 +50,7 @@ struct HomeView: View {
                     Spacer()
                     let earned = records.medals.filter(\.isEarned)
                     if earned.isEmpty { Text("첫 스쿼트를 하면 받습니다").text(14).foregroundStyle(theme.quiet) }
-                    ForEach(earned) { Badge(medal: $0, size: 42) }
+                    ForEach(earned.suffix(4)) { Badge(medal: $0, size: 42) }
                 }
                 .frame(minHeight: px(42))
                 .card()
@@ -349,7 +349,7 @@ struct SettingsView: View {
                 toggle("운동 중 화면 켜 두기", $library.settings.staysAwake)
             }
             .card(18, 4)
-            Text("워치는 한 개마다 톡 하고 진동합니다.").text(14).foregroundStyle(theme.quiet)
+            Text("워치는 한 개마다 진동합니다. 워치 앱에서 시험해 볼 수 있습니다.").text(14).foregroundStyle(theme.quiet)
             Spacer(minLength: 0)
         }
     }

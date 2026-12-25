@@ -10,6 +10,7 @@ extension Theme {
         case "water": waterBack(pen, q, t, splash)
         case "wood": woodBack(pen, q, t, climb)
         case "city": cityBack(pen, q, t, climb)
+        case "fire": fireBack(pen, t)
         default: skyBack(pen, q, t, climb)
         }
     }

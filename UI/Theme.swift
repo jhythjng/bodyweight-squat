@@ -15,6 +15,7 @@ extension Color {
         case "water": return Color(0x45e6d4)
         case "wood": return Color(0xb9e65c)
         case "city": return Color(0xff7ad6)
+        case "fire": return Color(0xffa24a)
         default: return Color(0xffc44d)
         }
     }

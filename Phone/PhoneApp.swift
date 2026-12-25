@@ -25,17 +25,21 @@ struct PhoneApp: App {
 /// 고른 테마를 손쉬운 사용 설정에 맞춰 화면 전체에 건넨다.
 private struct Themed<Content: View>: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var live: LiveWorkout
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var isSolid
     @ViewBuilder let content: () -> Content
 
+    /// 게임은 세계마다 정해진 테마로 보여 준다.
+    private var shown: String { (live.stage == .none ? library.visiting : live.plan?.theme) ?? library.settings.theme }
+
     var body: some View {
-        content().environment(\.theme, Theme.of(library.settings.theme).adapted(strong: contrast == .increased, solid: isSolid))
+        content().environment(\.theme, Theme.of(shown).adapted(strong: contrast == .increased, solid: isSolid))
     }
 }
 
 enum Page: Hashable {
-    case home, squat, programs, settings
+    case home, squat, game, programs, settings
     case stats, level, medals, days(String)
 
     /// 아래 탭 가운데 어디에 속하는지.
@@ -59,13 +63,17 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var page = Page.home
     @State private var climb = Climb()
+    @State private var battle = Battle()
     @State private var celebration = CGPoint.zero
     @State private var isAsking = false
 
     var body: some View {
         ZStack {
-            Backdrop(theme: theme, kind: backdrop, climb: climb, isPaused: isLive && live.flow?.isPaused == true)
-                .ignoresSafeArea()
+            if isBattle {
+                BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
+            } else {
+                Backdrop(theme: theme, kind: backdrop, climb: climb, isPaused: isLive && live.flow?.isPaused == true).ignoresSafeArea()
+            }
             VStack(spacing: 0) {
                 content
                     .padding(.horizontal, px(20))
@@ -74,24 +82,27 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if live.stage == .none { TabBar(page: $page) }
             }
-            if isLive {
+            if isLive, !isBattle {
                 Climber(theme: theme, climb: climb, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             }
             if live.stage == .done, celebration != .zero {
-                Celebration(theme: theme, center: celebration).ignoresSafeArea()
+                Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
             }
             if live.undo != nil { undoBar }
             if isAsking, live.stage == .running { EndSheet(isShown: $isAsking) }
         }
         .foregroundStyle(.white)
         .background(theme.base.ignoresSafeArea())
-        .onPreferenceChange(StageKey.self) { climb.stage = $0 }
+        .onPreferenceChange(StageKey.self) {
+            climb.stage = $0
+            battle.stage = $0
+        }
         .onPreferenceChange(CelebrationKey.self) { celebration = $0 }
         .onChange(of: scenePhase) { if scenePhase == .active { library.refresh() } }
         .onChange(of: live.stage) { old, new in
             UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
             isAsking = false
-            if old == .done, new == .none { page = live.plan?.step.map { .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
@@ -104,6 +115,12 @@ struct RootView: View {
     }
 
     private var isLive: Bool { live.stage == .running && live.flow?.isActive == true }
+
+    /// 게임의 대결과 휴식.
+    private var isBattle: Bool {
+        guard live.stage == .running, let flow = live.flow, Game.stage(flow.plan) != nil else { return false }
+        return flow.isActive || flow.isResting
+    }
 
     private var backdrop: Backdrop.Kind {
         switch live.stage {
@@ -123,6 +140,8 @@ struct RootView: View {
         case .running:
             if let flow = live.flow {
                 switch flow.phase {
+                case .active where isBattle, .resting where isBattle:
+                    GameLive(battle: battle, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .ready: ReadyView()
                 case .active: LiveView(climb: climb, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .resting: RestView(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -154,6 +173,7 @@ struct RootView: View {
         switch page {
         case .home: HomeView(page: $page)
         case .squat: SquatView()
+        case .game: GameView(page: $page)
         case .programs: ProgramsView(page: $page)
         case .settings: SettingsView()
         case .stats: StatsView { page = .home }
@@ -198,6 +218,7 @@ struct RootView: View {
         if let theme = defaults.string(forKey: "theme") { library.settings.theme = theme }
         switch defaults.string(forKey: "page") {
         case "squat": page = .squat
+        case "game": page = .game
         case "programs": page = .programs
         case "settings": page = .settings
         case "stats": page = .stats
@@ -205,6 +226,12 @@ struct RootView: View {
         case "medals": page = .medals
         case "days": page = .days("five")
         default: break
+        }
+        if defaults.integer(forKey: "stage") > 0 {
+            live.start(Game.stages[defaults.integer(forKey: "stage") - 1].plan(library.settings))
+            if defaults.string(forKey: "press") == "stop" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(1, defaults.double(forKey: "after"))) { live.stop() }
+            }
         }
         if let mode = defaults.string(forKey: "run").flatMap(Settings.Mode.init(rawValue:)) {
             library.settings.mode = mode
@@ -269,6 +296,7 @@ private struct TabBar: View {
         HStack(spacing: 0) {
             item(.home, "홈") { Image(systemName: page.tab == .home ? "house.fill" : "house").text(20, .medium) }
             item(.squat, "스쿼트") { SquatIcon(size: px(25), color: page.tab == .squat ? theme.accent : theme.quiet) }
+            item(.game, "게임") { Image(systemName: page.tab == .game ? "gamecontroller.fill" : "gamecontroller").text(20, .medium) }
             item(.programs, "프로그램") { Image(systemName: page.tab == .programs ? "flag.fill" : "flag").text(20, .medium) }
             item(.settings, "설정") { Image(systemName: page.tab == .settings ? "gearshape.fill" : "gearshape").text(20, .medium) }
         }
