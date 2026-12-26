@@ -52,7 +52,11 @@ final class LiveWorkout: ObservableObject {
             guard let self else { return }
             for command in self.mirror?.waiting ?? [] { self.deliver(command) }
         }
-        link.onWorkout = { [weak self] in self?.library.receive($0) }
+        link.onWorkout = { [weak self] in
+            // 연결이 끊긴 채 워치에서 끝냈으면 기록이 파일로 온다. 하던 화면이면 완료 화면으로 넘어간다.
+            if case .success(let workout) = $0, let self, self.stage == .running, workout.id == self.mirror?.plan.id { return self.complete(workout) }
+            self?.library.receive($0)
+        }
         link.onMotion = { [weak self] result in
             if case .failure(let error) = result { self?.problem = "움직임 기록을 받지 못했습니다. \(error.localizedDescription)" }
             self?.countMotions()
@@ -87,18 +91,12 @@ final class LiveWorkout: ObservableObject {
         guard stage == .none || stage == .done else { return }
         settle()
         reset()
-        self.plan = plan
-        mirror = Mirror(plan: plan)
-        stage = .connecting
-        began = Date()
-        sounds.start()
-        if let game = Game.stage(plan) {
-            sounds.enter(game.world.id)
-            duel.show(game, level: library.records.level.number, isLineup: false, plan: plan.id)
-        }
-        run()
+        prepare(plan)
         #if targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "fake") { return fake.start(plan) { [weak self] in self?.receive($0) } }
+        if UserDefaults.standard.bool(forKey: "fake") {
+            // -wait 3: 실제 워치처럼 연결에 시간이 걸린다.
+            return DispatchQueue.main.asyncAfter(deadline: .now() + UserDefaults.standard.double(forKey: "wait")) { self.fake.start(plan) { [weak self] in self?.receive($0) } }
+        }
         #endif
         Task { @MainActor in
             do {
@@ -108,6 +106,20 @@ final class LiveWorkout: ObservableObject {
                 self.fail("워치에서 앱을 열지 못했습니다. 워치를 차고 잠금을 푼 뒤 다시 눌러 주세요. (\(error.localizedDescription))")
             }
         }
+    }
+
+    private func prepare(_ plan: Plan) {
+        self.plan = plan
+        past.insert(plan.id)
+        mirror = Mirror(plan: plan)
+        stage = .connecting
+        began = Date()
+        sounds.start()
+        if let game = Game.stage(plan) {
+            sounds.enter(game.world.id)
+            duel.show(game, level: library.records.level.number, isLineup: false, plan: plan.id)
+        }
+        run()
     }
 
     func cancel() {
@@ -150,7 +162,9 @@ final class LiveWorkout: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.library.discard(result)
-            self.hand([Command(plan: result.id, set: 1, action: .keep(false))])
+            let command = Command(plan: result.id, set: 1, action: .keep(false))
+            self.hand([command])
+            self.link.leave(command)
             self.undo = nil
             self.discarding = nil
         }
@@ -183,11 +197,28 @@ final class LiveWorkout: ObservableObject {
 
     private func receive(_ snapshot: Snapshot) {
         leftover.removeAll { snapshot.done.contains($0.command.id) }
+        let id = snapshot.flow.plan.id
+        if id != mirror?.plan.id, snapshot.flow.phase != .finished {
+            // 여기서는 끝냈거나 다른 운동을 시작했는데 워치가 아직 하고 있다.
+            if stage != .none || past.contains(id) { return deliver(Command(plan: id, set: 1, action: .stop)) }
+            // 운동하다가 앱이 꺼졌다 켜졌다. 하던 운동을 잇는다.
+            follow(snapshot.flow.plan)
+        }
         guard mirror?.receive(snapshot, Date()) == true, stage != .done else { return }
         if stage == .connecting { stage = .running }
         heartRate = snapshot.heartRate ?? heartRate
         calories = snapshot.calories ?? calories
         refresh()
+    }
+
+    /// 이 앱이 켜진 뒤에 시작한 운동.
+    private var past: Set<UUID> = []
+
+    /// 워치가 하고 있는 운동을 이어받는다.
+    private func follow(_ plan: Plan) {
+        settle()
+        reset()
+        prepare(plan)
     }
 
     /// 워치가 보낸 때부터 여기 닿기까지 걸린 시간을 최근 것만 남긴다. 느리다고 할 때 꺼내 본다.
@@ -309,19 +340,26 @@ final class LiveWorkout: ObservableObject {
         // 마지막 상대가 쓰러지는 것을 보고 넘어간다.
         if Game.stage(flow.plan) != nil, flow.isComplete, waited < 2.4 { return }
         guard let workout = mirror?.result ?? (waited > 4 ? flow.workout(calories: calories) : nil) else {
-            if waited > 4 { leave() }
+            // 한 개도 하지 않고 워치에서 끝냈으면 남길 것이 없다.
+            if waited > 4 || flow.workout() == nil { leave() }
             return
         }
+        complete(workout)
+    }
+
+    private func complete(_ workout: Workout) {
+        show(nil)
+        counted = nil
         library.hold(workout)
         result = workout
         // 아래 send가 이 함수를 다시 부르지 않게 먼저 끝낸다.
         stage = .done
         send(.received)
-        say(Game.stage(flow.plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
+        say(Game.stage(plan) != nil && workout.passes ? "스테이지 클리어" : "운동 완료")
         // 웹 게임은 마지막 장면이 남아 있다. 완료 화면을 떠날 때 끈다.
         if !isQuiet { sounds.stop() }
         // 스쿼트가 아닌 움직임을 기록한 것이라 센 것이 있어도 운동으로 남기지 않는다.
-        if flow.plan.recording == .other {
+        if plan?.recording == .other {
             skip()
             settle()
         }

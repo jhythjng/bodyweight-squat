@@ -73,10 +73,15 @@ struct Coach {
     private var rested = Date.distantPast
     private var number = 0
     private var done: [UUID] = []
-    private var isReceived = false
+    private(set) var isReceived = false
+    /// 마지막으로 한 개를 세거나 명령을 따르거나 다음으로 넘어간 때.
+    private var touched: Date
+    /// 이만큼 아무 일도 없으면 끝내는 것을 잊은 것으로 본다.
+    static let forgotten = 900.0
 
     init(plan: Plan, now: Date) {
         flow = WorkoutFlow(plan: plan, now: now)
+        touched = now
     }
 
     mutating func motion(_ acceleration: Vector, _ gravity: Vector, _ now: Date) -> WorkoutFlow.Event? {
@@ -90,6 +95,7 @@ struct Coach {
             helped = now
         }
         isFirst = false
+        touched = now
         let event = flow.rep(now)
         if event == .setFinished { rested = now }
         return event
@@ -109,17 +115,26 @@ struct Coach {
     }
 
     mutating func tick(_ now: Date) -> WorkoutFlow.Event? {
-        restarting(now) { $0.tick(now) }
+        if flow.phase != .finished, now.timeIntervalSince(touched) > Self.forgotten, flow.isPaused || flow.phase == .active(until: nil) { return stop(now) }
+        let event = restarting(now) { $0.tick(now) }
+        if event != nil { touched = now }
+        return event
     }
 
     mutating func handle(_ command: Command, _ now: Date) -> WorkoutFlow.Event? {
         guard command.plan == flow.plan.id, !done.contains(command.id) else { return nil }
         done = done.suffix(30) + [command.id]
+        touched = now
         if command.action == .received { isReceived = true }
         return restarting(now) { $0.apply(command, now) }
     }
 
-    mutating func stop(_ now: Date) { flow.stop(now) }
+    /// 워치에서 끝낸다.
+    mutating func stop(_ now: Date) -> WorkoutFlow.Event? {
+        guard flow.phase != .finished else { return nil }
+        flow.stop(now)
+        return .workoutFinished
+    }
 
     /// - Parameter isBrief: 개수처럼 바로 알려야 할 때. 심박 기록을 빼서 가볍게 보낸다. 빠진 심박은 다음 보고가 채운다.
     mutating func snapshot(_ now: Date, isBrief: Bool = false) -> Snapshot {

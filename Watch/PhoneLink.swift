@@ -17,17 +17,35 @@ final class PhoneLink: NSObject, ObservableObject {
         } catch {
             problem = error.localizedDescription
         }
+        #if targetEnvironment(simulator)
+        wire = Wire("watch", to: "phone") { [weak self] data, _ in
+            if let command = try? JSONDecoder().decode(Command.self, from: data) { self?.onCommand?(command) }
+        }
+        #endif
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
 
     /// 운동 세션으로 보내지 못할 때 쓰는 두 번째 길.
     func send(_ data: Data) {
+        #if targetEnvironment(simulator)
+        // -mute 9: 앱을 연 지 9초부터 폰과 끊긴다.
+        let mute = UserDefaults.standard.double(forKey: "mute")
+        if mute == 0 || Date().timeIntervalSince(opened) < mute { wire?.send(data) }
+        #endif
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
         WCSession.default.sendMessageData(data, replyHandler: nil)
     }
 
+    #if targetEnvironment(simulator)
+    private var wire: Wire?
+    private let opened = Date()
+    #endif
+
     func save(_ workout: Workout) {
+        #if targetEnvironment(simulator)
+        if let data = try? JSONEncoder().encode(workout) { wire?.send(data, isFile: true) }
+        #endif
         do {
             guard let waiting else { throw CocoaError(.fileWriteUnknown) }
             try waiting.save(workout)
@@ -70,6 +88,12 @@ extension PhoneLink: WCSessionDelegate {
     func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
         guard let command = try? JSONDecoder().decode(Command.self, from: messageData) else { return }
         DispatchQueue.main.async { self.onCommand?(command) }
+    }
+
+    /// 워치 앱이 쉬고 있어도 시스템이 깨워 건네는 명령.
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo["command"] as? Data else { return }
+        self.session(session, didReceiveMessageData: data)
     }
 
     func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {

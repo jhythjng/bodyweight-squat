@@ -85,7 +85,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if tv.isOn, isWeb || live.stage == .running {
+            if tv.isOn, isWeb || isDuel || live.stage == .running {
                 theme.base.ignoresSafeArea()
             } else if isWeb {
                 WebGameView(game: web).ignoresSafeArea()
@@ -299,7 +299,10 @@ struct RootView: View {
         }
         if defaults.bool(forKey: "sound") { DispatchQueue.main.asyncAfter(deadline: .now() + max(1, defaults.double(forKey: "after"))) { volumes.isShown = true } }
         if defaults.integer(forKey: "stage") > 0 {
-            live.start(Game.stages[defaults.integer(forKey: "stage") - 1].plan(library.settings))
+            // -page stages -later 4 처럼 고르는 화면을 거쳐 시작한다.
+            DispatchQueue.main.asyncAfter(deadline: .now() + defaults.double(forKey: "later")) {
+                live.start(Game.stages[defaults.integer(forKey: "stage") - 1].plan(library.settings))
+            }
             if defaults.string(forKey: "press") == "stop" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + max(1, defaults.double(forKey: "after"))) { live.stop() }
             }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 워치 화면은 보기만 한다. 조작은 모두 아이폰에서 한다.
+/// 워치 화면은 보기만 하고, 끝내기만 할 수 있다. 다른 조작은 아이폰에서 한다.
 struct RootView: View {
     @EnvironmentObject private var trainer: Trainer
     @EnvironmentObject private var link: PhoneLink
@@ -10,14 +10,19 @@ struct RootView: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
                 if let coach = trainer.coach {
-                    LiveView(coach: coach, now: timeline.date)
+                    LiveView(coach: coach, now: timeline.date, stop: trainer.stop).id(coach.flow.plan.id)
+                } else if let ended = trainer.ended, !trainer.isOpening {
+                    EndedView(flow: ended.flow, close: trainer.dismiss)
                 } else {
                     idle
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onChange(of: scenePhase) { link.sendFiles() }
+        .onChange(of: scenePhase) {
+            link.sendFiles()
+            if scenePhase == .active { trainer.tidy() }
+        }
         .alert("확인해 주세요", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
@@ -74,11 +79,35 @@ private struct TopLabel: View {
 private struct LiveView: View {
     let coach: Coach
     let now: Date
+    let stop: () -> Void
+    @State private var isAsking = Self.asks
+    #if targetEnvironment(simulator)
+    private static let asks = UserDefaults.standard.bool(forKey: "ask")
+    #else
+    private static let asks = false
+    #endif
 
     private var flow: WorkoutFlow { coach.flow }
     private var clock: String { Format.time(flow.remaining(now).rounded(.up)) }
 
     var body: some View {
+        if isAsking, flow.phase != .finished { question } else { numbers }
+    }
+
+    /// 땀이나 소매에 눌려 끝나지 않게 한 번 더 묻는다. 묻는 동안에도 계속 센다.
+    private var question: some View {
+        VStack(spacing: 8) {
+            Text("운동을 끝낼까요?").font(.system(size: 18, weight: .semibold)).fixedSize()
+            Text("지금까지 \(flow.total)개").font(.system(size: 15)).foregroundStyle(Color.quiet).monospacedDigit()
+            Button("끝내기", role: .destructive, action: stop).buttonStyle(.borderedProminent).tint(Color(red: 0.85, green: 0.16, blue: 0.2))
+            Button("계속하기") { isAsking = false }
+        }
+        .font(.system(size: 17, weight: .semibold))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clockRow { TopLabel(text: title, color: .accent(flow.plan.theme)) }
+    }
+
+    private var numbers: some View {
         VStack(alignment: .leading, spacing: 4) {
             Spacer(minLength: 0)
             switch flow.phase {
@@ -96,13 +125,25 @@ private struct LiveView: View {
                 }
             }
             Spacer(minLength: 0)
-            if flow.phase != .finished, let rate = coach.heartRate {
+            if flow.phase != .finished {
                 HStack(spacing: 6) {
-                    Image(systemName: "heart.fill").font(.system(size: 22 * Layout.scale))
-                        .accessibilityLabel("심박수")
-                    Text("\(rate)").font(.system(size: 36 * Layout.scale, weight: .semibold)).monospacedDigit()
+                    if let rate = coach.heartRate {
+                        Group {
+                            Image(systemName: "heart.fill").font(.system(size: 22 * Layout.scale))
+                                .accessibilityLabel("심박수")
+                            Text("\(rate)").font(.system(size: 36 * Layout.scale, weight: .semibold)).monospacedDigit()
+                        }
+                        .foregroundStyle(Color.zones[HeartZones(age: flow.plan.age).index(Double(rate))])
+                    }
+                    Spacer(minLength: 0)
+                    Button { isAsking = true } label: {
+                        Image(systemName: "stop.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.4))
+                            .frame(width: 46, height: 46)
+                            .background(Color(red: 0.36, green: 0.09, blue: 0.11), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("운동 끝내기")
                 }
-                .foregroundStyle(Color.zones[HeartZones(age: flow.plan.age).index(Double(rate))])
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -125,5 +166,25 @@ private struct LiveView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 세션을 닫은 뒤의 화면. 센서는 이미 꺼져 있다.
+private struct EndedView: View {
+    let flow: WorkoutFlow
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("\(flow.total)").font(.system(size: 64 * Layout.scale, weight: .semibold)).monospacedDigit()
+                Text("개").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.quiet)
+            }
+            .accessibilityElement(children: .combine)
+            Text("기록은 아이폰에서 보세요").font(.system(size: 15)).foregroundStyle(Color.quiet).fixedSize()
+            Button("확인", action: close).font(.system(size: 17, weight: .semibold))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clockRow { TopLabel(text: "운동 완료", color: .accent(flow.plan.theme)) }
     }
 }

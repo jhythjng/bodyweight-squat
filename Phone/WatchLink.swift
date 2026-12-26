@@ -20,6 +20,13 @@ final class WatchLink: NSObject {
 
     override init() {
         super.init()
+        #if targetEnvironment(simulator)
+        if !UserDefaults.standard.bool(forKey: "fake") {
+            wire = Wire("phone", to: "watch") { [weak self] data, isFile in
+                if isFile { self?.onWorkout?(Result { try JSONDecoder().decode(Workout.self, from: data) }) } else { self?.receive(data, "시험") }
+            }
+        }
+        #endif
         if HKHealthStore.isHealthDataAvailable() {
             health.workoutSessionMirroringStartHandler = { [weak self] session in
                 DispatchQueue.main.async {
@@ -56,7 +63,20 @@ final class WatchLink: NSObject {
         session?.sendToRemoteWorkoutSession(data: data) { _, _ in }
     }
 
+    /// 워치 앱이 쉬고 있어도 언젠가는 닿게 맡긴다.
+    func leave(_ command: Command) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, let data = try? JSONEncoder().encode(command) else { return }
+        WCSession.default.transferUserInfo(["command": data])
+    }
+
+    #if targetEnvironment(simulator)
+    private var wire: Wire?
+    #endif
+
     private func sendMessage(_ data: Data) {
+        #if targetEnvironment(simulator)
+        wire?.send(data)
+        #endif
         guard WCSession.isSupported(), WCSession.default.activationState == .activated,
               WCSession.default.isReachable else { return }
         WCSession.default.sendMessageData(data, replyHandler: nil)

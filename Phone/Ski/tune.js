@@ -17,7 +17,7 @@ function makeTune(R,steps,use,paint,hope=0,told){
    const rate=seen*1000/(t-since);best=Math.max(best,Math.min(60,rate));reset(t);if(!busy)return;told&&told(steps[at],Math.round(rate));slow=rate<best*.86?slow+1:0;if(slow<2)return;
    slow=0;if(at===from)top=rate;if(at<steps.length-1)return use(steps[++at]);
    // 가장 낮춰도 빨라지지 않으면 그림 탓이 아니다. 처음 선명도로 되돌리고, 그 속도보다 더 느려질 때만 다시 낮춘다
-   best=rate;if(rate<top*1.15)use(steps[at=from])}}}
+   best=rate;if(rate<top*1.08)use(steps[at=from])}}}
 /* 화면이 바뀌는 때가 1초에 30번으로 묶여 있는지 열자마자 잰다. 그리는 일과 상관없이 부르는 간격만 보고,
    늦어진 몇 번에 속지 않게 가운데 값을 쓴다. 묶여 있으면 앱이 그리는 방식을 바꿔 다시 연다. */
 function pulse(told){let last=0;const gaps=[];requestAnimationFrame(function beat(t){

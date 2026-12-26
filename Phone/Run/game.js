@@ -11,7 +11,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,.5,.3,2600);scene.fog=n
 const sun=new T.DirectionalLight(0xffffff,2.6),hemi=new T.HemisphereLight(0xffffff,0xffffff,1.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:26,bottom:-14,near:1,far:120});sun.shadow.bias=-.0014;sun.shadow.normalBias=.11;scene.add(sun,sun.target,hemi);
 const fx=makeFX(R,scene,cam);let W=390,H=800,SAFE=0;
 // 티비(TV)에는 1280x720으로 그리고 티비의 픽셀에 맞춘다. 화면 크기는 그대로 두고, 버거우면 장면만 작게 그려 또렷하게 늘린다(fx.js)
-const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[2.6,2.2,1.85,1.5,1.25].filter(d=>d<=TVDOT+.01):[2.6,2.1,1.8,1.5];let sharp=DOTS[0],stale=false;
+const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[2.6,2.2,1.85,1.5,1.25,1].filter(d=>d<=TVDOT+.01):[2.6,2.1,1.8,1.5];let sharp=DOTS[0],stale=false;
 function fit(){stale=false;if(TV){W=1280;H=720;SAFE=-160}else{const r=$('phone').getBoundingClientRect();W=r.width||390;H=r.height||800;SAFE=max(0,parseFloat(getComputedStyle($('ride')).paddingTop)-14||0)}R.setPixelRatio(TV?TVDOT:min(sharp,devicePixelRatio||1));R.setSize(W,H,false);cam.aspect=W/H;cam.setViewOffset(W,H,0,26,W,H);fx.size()}
 addEventListener('resize',()=>stale=true);
 

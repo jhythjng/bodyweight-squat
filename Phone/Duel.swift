@@ -44,6 +44,9 @@ final class Duel: NSObject {
     private let lock = NSLock()
     private var events: [Event] = []
     private var paused = false, still = false, owner: ObjectIdentifier?
+    /// 장면을 보여 주고 있는 화면들. 메인 스레드에서만 쓴다.
+    private var viewers: [Viewer] = []
+    private struct Viewer { let id: ObjectIdentifier, isTV: Bool; var size = CGSize.zero, place: Place? }
 
     // 그리는 스레드에서만 쓴다.
     private let camera = SCNNode(), rig = SCNNode(), effects = SCNNode()
@@ -137,13 +140,33 @@ final class Duel: NSObject {
         }
     }
 
-    func layout(_ size: CGSize, _ place: Place, isStill: Bool) {
+    func layout(_ view: AnyObject, _ size: CGSize, _ place: Place, isStill: Bool) {
         change { still = isStill }
-        send(.place(size, place))
+        guard let i = viewers.firstIndex(where: { $0.id == ObjectIdentifier(view) }) else { return }
+        viewers[i].size = size
+        viewers[i].place = place
+        if owner == viewers[i].id { send(.place(size, place)) }
     }
 
-    /// 이제부터 장면을 움직일 화면.
-    func hand(to view: AnyObject) { change { owner = ObjectIdentifier(view) } }
+    /// 화면이 생기고 사라질 때마다 부른다. 티비가 있으면 언제나 티비가, 없으면 나중에 생긴 화면이 장면을 움직인다.
+    /// 움직이던 화면이 사라지면 남은 화면이 제 자리와 크기로 바로 이어받는다.
+    func enter(_ view: AnyObject, isTV: Bool) {
+        leave(view)
+        viewers.append(Viewer(id: ObjectIdentifier(view), isTV: isTV))
+        choose()
+    }
+
+    func leave(_ view: AnyObject) {
+        viewers.removeAll { $0.id == ObjectIdentifier(view) }
+        choose()
+    }
+
+    private func choose() {
+        let next = viewers.last(where: \.isTV) ?? viewers.last
+        guard next?.id != owner else { return }
+        change { owner = next?.id }
+        if let next, let place = next.place { send(.place(next.size, place)) }
+    }
 
     private func hit(_ count: Int) {
         combo += count
@@ -186,7 +209,7 @@ final class Duel: NSObject {
 
 extension Duel: SCNSceneRendererDelegate {
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime now: TimeInterval) {
-        // 아이폰에서 티비로 옮겨 가는 동안에는 두 화면이 잠깐 함께 있다. 나중 것만 장면을 움직인다.
+        // 아이폰에서 티비로 옮겨 가는 동안에는 두 화면이 잠깐 함께 있다. 한 화면만 장면을 움직인다.
         lock.lock()
         guard owner == ObjectIdentifier(renderer) else { return lock.unlock() }
         let news = events, isPaused = paused, isStill = still
@@ -676,7 +699,7 @@ struct DuelView: UIViewRepresentable {
         view.scene = duel.scene
         view.delegate = context.coordinator
         context.coordinator.view = view
-        duel.hand(to: view)
+        duel.enter(view, isTV: isTV)
         view.preferredFramesPerSecond = 60
         view.rendersContinuously = true
         view.antialiasingMode = .multisampling4X
@@ -691,7 +714,7 @@ struct DuelView: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: Screen, context: Context) -> CGSize? {
         let size = proposal.replacingUnspecifiedDimensions()
-        if size.width > 10, view(uiView, size) { duel.layout(size, place, isStill: isStill) }
+        if size.width > 10, view(uiView, size) { duel.layout(uiView, size, place, isStill: isStill) }
         return size
     }
 
@@ -703,6 +726,7 @@ struct DuelView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: Screen, coordinator: Helper) {
+        coordinator.duel.leave(view)
         view.isPlaying = false
         view.scene = nil
     }

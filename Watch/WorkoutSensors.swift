@@ -17,8 +17,12 @@ protocol WorkoutSensors: AnyObject {
     /// 운동은 끝났지만 폰의 답을 기다리는 동안. 세션은 열어 둔다.
     func pauseMotion()
 
-    /// - Parameter keep: 애플 건강에 운동을 남길지.
-    func stop(keep: Bool, completion: @escaping (String?) -> Void)
+    /// 운동 세션을 닫는다. 이때부터 워치는 운동 중이 아니다.
+    /// - Parameter keep: 운동을 애플 건강에 남기려면 그 운동의 번호.
+    func stop(keep: UUID?, completion: @escaping (String?) -> Void)
+
+    /// 애플 건강에 남긴 운동을 지운다. 아직 남기는 중이면 남긴 뒤에 지운다.
+    func erase(_ id: UUID)
 }
 
 func makeSensors() -> WorkoutSensors {
@@ -92,7 +96,7 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         session?.stopActivity(with: Date())
     }
 
-    func stop(keep: Bool, completion: @escaping (String?) -> Void) {
+    func stop(keep: UUID?, completion: @escaping (String?) -> Void) {
         motion.stopDeviceMotionUpdates()
         guard let session, let builder else { return completion(nil) }
         // 비워 두면 뒤늦게 오는 콜백이 다음 운동에 섞이지 않는다.
@@ -103,19 +107,52 @@ final class DeviceSensors: NSObject, WorkoutSensors {
         onData = nil
         onEnd = nil
         isMirroring = false
-        session.end()
+        guard let id = keep else {
+            session.end()
+            builder.discardWorkout()
+            return completion(nil)
+        }
+        // 세션을 먼저 닫으면 남기는 도중에 앱이 멈출 수 있다. 다만 남기는 일이 늦어져도 세션은 닫는다.
+        if session.state == .running || session.state == .paused { session.stopActivity(with: Date()) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { session.end() }
         Task { @MainActor in
-            guard keep else {
-                builder.discardWorkout()
-                return completion(nil)
-            }
+            defer { session.end() }
             do {
                 try await builder.endCollection(at: Date())
-                _ = try await builder.finishWorkout()
+                if let workout = try await builder.finishWorkout() { self.remember(workout.uuid, for: id) }
                 completion(nil)
             } catch {
                 completion("개수는 저장했지만 애플 건강에는 남기지 못했습니다. \(error.localizedDescription)")
             }
+        }
+    }
+
+    // MARK: 애플 건강에 남긴 운동
+
+    /// 운동 번호와 애플 건강의 번호. 저장하지 않기로 하면 찾아 지운다.
+    private var kept: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "kept") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "kept") }
+    }
+    private var unwanted: Set<UUID> = []
+
+    private func remember(_ workout: UUID, for id: UUID) {
+        var all = kept
+        // 답이 늦게 와도 되게 최근 것만 남겨 둔다.
+        if all.count > 30 { all = [:] }
+        all[id.uuidString] = workout.uuidString
+        kept = all
+        if unwanted.remove(id) != nil { erase(id) }
+    }
+
+    func erase(_ id: UUID) {
+        guard let found = kept[id.uuidString].flatMap(UUID.init(uuidString:)) else {
+            unwanted.insert(id)
+            return
+        }
+        health.deleteObjects(of: .workoutType(), predicate: HKQuery.predicateForObject(with: found)) { [weak self] success, _, _ in
+            guard success else { return }
+            DispatchQueue.main.async { self?.kept[id.uuidString] = nil }
         }
     }
 
@@ -265,7 +302,9 @@ final class FakeSensors: WorkoutSensors {
 
     func pauseMotion() { timer?.invalidate() }
 
-    func stop(keep: Bool, completion: @escaping (String?) -> Void) {
+    func erase(_ id: UUID) {}
+
+    func stop(keep: UUID?, completion: @escaping (String?) -> Void) {
         timer?.invalidate()
         timer = nil
         completion(nil)

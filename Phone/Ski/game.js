@@ -34,7 +34,7 @@ const fill=new T.DirectionalLight(0xffffff,.7);scene.add(sun,sun.target,hemi,fil
 let W=390,H=800;
 // 화면 선명도. 아이폰 17에 맞춰 높게 시작하고, 화면이 버거우면 한 단계씩 낮춘다(tune.js).
 // 티비(TV)에는 1280x720으로 그리고 티비의 픽셀에 맞춘다. 넓어서 작아 보이는 만큼 당겨 찍는다.
-const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[3,2.6,2.2,1.85,1.5,1.25].filter(d=>d<TVDOT-.05):[APP?2.6:2,2.2,1.8,1.5];if(TV)DOTS.unshift(TVDOT);let sharp=DOTS[0],stale=false;
+const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[3,2.6,2.2,1.85,1.5,1.25,1].filter(d=>d<TVDOT-.05):[APP?2.6:2,2.2,1.8,1.5];if(TV)DOTS.unshift(TVDOT);let sharp=DOTS[0],stale=false;
 function fit(){stale=false;if(TV){W=1280;H=720;cam.zoom=1.22}else{const r=$('phone').getBoundingClientRect();W=r.width||390;H=r.height||800}R.setPixelRatio(min(sharp,TV?TVDOT:devicePixelRatio||1));R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
 addEventListener('resize',()=>stale=true);
 

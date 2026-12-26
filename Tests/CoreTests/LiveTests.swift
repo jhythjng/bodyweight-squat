@@ -31,6 +31,40 @@ final class LiveTests: XCTestCase {
         }
     }
 
+    func testWatchCanEndTheWorkout() throws {
+        var (coach, mirror) = started()
+        squat(&coach, from: 0, to: 9)
+        let count = coach.flow.total
+        XCTAssertGreaterThan(count, 0)
+        XCTAssertEqual(coach.stop(watch(9)), .workoutFinished)
+        XCTAssertNil(coach.stop(watch(10)))
+        XCTAssertTrue(mirror.receive(try pass(coach.snapshot(watch(9))), phone(9.1)))
+        XCTAssertEqual(mirror.flow(phone(9.2))?.phase, .finished)
+        XCTAssertEqual(mirror.result?.reps, count)
+        // 폰이 받았다고 하면 워치는 바로 닫아도 된다.
+        XCTAssertFalse(coach.isReceived)
+        _ = coach.handle(mirror.send(.received, phone(9.3)), watch(9.4))
+        XCTAssertTrue(coach.isReceived)
+    }
+
+    func testForgottenWorkoutEndsByItself() {
+        let late = Coach.forgotten + 20
+        // 개수를 정한 운동은 끝낸다.
+        var coach = Coach(plan: plan, now: watch(0))
+        _ = coach.tick(watch(3))
+        XCTAssertNil(coach.tick(watch(late - 30)))
+        XCTAssertEqual(coach.tick(watch(late)), .workoutFinished)
+        // 멈춰 두고 잊어도 끝낸다.
+        coach = Coach(plan: Plan(title: "", goals: [.time(30)]), now: watch(0))
+        _ = coach.handle(Command(plan: coach.flow.plan.id, set: 1, action: .setPaused(true)), watch(5))
+        XCTAssertEqual(coach.tick(watch(late)), .workoutFinished)
+        // 오래 하는 시간 운동은 시간이 다 될 때까지 둔다.
+        coach = Coach(plan: Plan(title: "", goals: [.time(1800), .time(60)], rest: 30), now: watch(0))
+        _ = coach.tick(watch(3))
+        XCTAssertNil(coach.tick(watch(1700)))
+        XCTAssertEqual(coach.tick(watch(1804)), .setFinished)
+    }
+
     func testFirstSquatCountsWhenAlreadyMoving() {
         // 세기 시작하는 3초에는 이미 앉는 중이다.
         var coach = Coach(plan: Plan(title: "", goals: [.free]), now: watch(0))
