@@ -3,8 +3,8 @@ import AVFoundation
 /// 한 개마다 나는 띠링 소리와 열 개마다 나는 또로로롱 소리, 우리말 안내.
 /// 소리는 모두 여기서 만든다. 듣던 음악은 끄지 않는다.
 final class Sounds {
+    private let volumes: Volumes
     private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     private lazy var synthesizer = {
         let result = AVSpeechSynthesizer()
@@ -22,22 +22,32 @@ final class Sounds {
     }) }
     private func makeWin() -> AVAudioPCMBuffer? { make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)]) }
     private var isOn = false
-    /// 웹 게임이 만들어 건네준 소리. 겹쳐 나도록 돌아가며 쓴다.
+    /// 웹 게임이 만들어 건네준 소리.
     private var learned: [String: AVAudioPCMBuffer] = [:]
-    private let others = (0..<5).map { _ in AVAudioPlayerNode() }
+    /// 겹쳐 나도록 돌아가며 쓴다. 재생기의 크기는 조금씩 바뀌므로, 크기가 다른 두 종류가 한 재생기를 나눠 쓰면 첫머리가 샌다.
+    private let melodies = (0..<2).map { _ in AVAudioPlayerNode() }
+    private let effects = (0..<5).map { _ in AVAudioPlayerNode() }
     private let wind = AVAudioPlayerNode()
     private var turn = 0
+    /// 재생기마다 지금 내는 소리의 원래 크기. 막대를 움직이면 나고 있는 소리도 바로 바뀐다.
+    private var playing: [ObjectIdentifier: Float] = [:]
+    /// 게임이 바라는 둘레 소리의 크기와, 크기를 고르는 동안 들려줄 크기.
+    private var breeze = 0.0, sample = 0.0
+    private var tune: String?
+    private var sampleEnd: DispatchWorkItem?
 
-    init() {
+    init(_ volumes: Volumes) {
+        self.volumes = volumes
         coin = makeCoin()
         power = makePower()
         win = makeWin()
-        engine.attach(player)
-        for node in [player, wind] + others {
-            if node !== player { engine.attach(node) }
+        for node in [wind] + melodies + effects {
+            engine.attach(node)
             engine.connect(node, to: engine.mainMixerNode, format: format)
         }
         wind.volume = 0
+        volumes.onChange = { [weak self] in self?.mix() }
+        mix()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let voice = AVSpeechSynthesisVoice(language: "ko-KR")
             DispatchQueue.main.async { self?.voice = voice }
@@ -45,6 +55,8 @@ final class Sounds {
         for name in [Notification.Name.AVAudioEngineConfigurationChange, AVAudioSession.interruptionNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self, self.isOn else { return }
+                // 티비나 이어폰으로 소리 나는 곳이 바뀌면 엔진이 멈추고 이어지던 소리도 사라진다.
+                if !self.engine.isRunning { self.engine.connect(self.engine.mainMixerNode, to: self.engine.outputNode, format: nil) }
                 self.start()
             }
         }
@@ -60,22 +72,72 @@ final class Sounds {
         try? session.setActive(true)
         guard !engine.isRunning else { return }
         try? engine.start()
-        if engine.isRunning { player.play() }
+        guard engine.isRunning else { return }
+        wind.stop()
+        mix()
     }
+
+    /// 고른 크기를 지금 나는 소리에 맞춘다.
+    private func mix() {
+        engine.mainMixerNode.outputVolume = volumes.gain(.master)
+        for (kind, nodes) in [(Volumes.Kind.melody, melodies), (.effect, effects)] {
+            for node in nodes { node.volume = (playing[ObjectIdentifier(node)] ?? 1) * volumes.gain(kind) }
+        }
+        let level = max(breeze, sample)
+        wind.volume = Float(min(1, level)) * min(3, volumes.gain(.wind))
+        guard level > 0, isOn, engine.isRunning, !wind.isPlaying, let sound = learned["wind"] ?? hush else { return }
+        wind.scheduleBuffer(sound, at: nil, options: [.loops, .interrupts])
+        wind.play()
+    }
+
+    /// 크기를 고를 때 들려준다. 운동 전에도 들린다.
+    func preview(_ kind: Volumes.Kind) {
+        if !isOn || !engine.isRunning { start() }
+        switch kind {
+        case .master, .melody: if let tune { play(tune, volume: 1) } else { play(coin, .melody) }
+        case .effect: play(win, .effect)
+        case .voice: say("하나")
+        case .wind:
+            sample = 0.18
+            mix()
+            sampleEnd?.cancel()
+            let end = DispatchWorkItem { [weak self] in
+                self?.sample = 0
+                self?.mix()
+            }
+            sampleEnd = end
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: end)
+        }
+    }
+
+    /// 게임을 열기 전에 바람 크기를 고를 때 들려줄 소리.
+    private lazy var hush: AVAudioPCMBuffer? = {
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 132_300), let out = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = 132_300
+        var slow: Float = 0
+        for i in 0..<132_300 {
+            slow = slow * 0.94 + Float.random(in: -1...1) * 0.06
+            out[i] = slow * 0.6
+        }
+        return looped(buffer)
+    }()
 
     func stop() {
         guard isOn else { return }
         isOn = false
+        breeze = 0
+        sample = 0
+        mix()
         // 마지막 소리가 끝난 뒤에 끈다.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, !self.isOn else { return }
-            for node in [self.player, self.wind] + self.others { node.stop() }
+            for node in [self.wind] + self.melodies + self.effects { node.stop() }
             self.engine.stop()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
-    func rep(_ number: Int) { play(number % 10 == 0 ? power : coin) }
+    func rep(_ number: Int) { play(number % 10 == 0 ? power : coin, .melody) }
 
     // MARK: 웹 게임
 
@@ -91,6 +153,7 @@ final class Sounds {
         // 앞 게임이나 앞 코스의 둘레 소리가 이어지지 않게 한다.
         if key == "wind" { wind.stop() }
         learned[key] = key == "wind" ? looped(buffer) : buffer
+        if key == "wind" { mix() } else if Self.kind(key) == .melody { tune = key }
     }
 
     /// 끝과 처음을 겹쳐 이어지는 자리에서 튀지 않게 한다.
@@ -105,41 +168,40 @@ final class Sounds {
         return buffer
     }
 
-    func play(_ key: String, volume: Double) {
-        guard let sound = learned[key] else { return }
+    func play(_ key: String, volume: Double) { play(learned[key], Self.kind(key), volume) }
+
+    /// 바람이나 물결 같은 둘레 소리의 크기. 0부터 1까지.
+    func blow(_ level: Double) {
+        breeze = max(0, min(1, level))
+        mix()
+    }
+
+    /// 한 개마다 나는 소리의 이름에는 rep과 번호가 붙어 있다.
+    private static func kind(_ key: String) -> Volumes.Kind { key.contains("rep") ? .melody : .effect }
+
+    /// 게임에서 상대를 쓰러뜨렸을 때.
+    func victory() { play(win, .effect) }
+
+    private func play(_ sound: AVAudioPCMBuffer?, _ kind: Volumes.Kind, _ volume: Double = 1) {
         if !engine.isRunning { start() }
-        guard engine.isRunning else { return }
-        turn = (turn + 1) % others.count
-        let node = others[turn]
-        node.volume = Float(volume)
+        let gain = volumes.gain(kind), nodes = kind == .melody ? melodies : effects
+        guard engine.isRunning, let sound, gain > 0 else { return }
+        turn += 1
+        let node = nodes[turn % nodes.count]
+        playing[ObjectIdentifier(node)] = Float(volume)
+        node.volume = Float(volume) * gain
         node.scheduleBuffer(sound, at: nil, options: .interrupts)
         node.play()
     }
 
-    /// 바람이나 물결 같은 둘레 소리의 크기. 0부터 1까지.
-    func blow(_ level: Double) {
-        guard isOn, engine.isRunning, let sound = learned["wind"] else { return }
-        wind.volume = Float(max(0, min(1, level)))
-        guard level > 0, !wind.isPlaying else { return }
-        wind.scheduleBuffer(sound, at: nil, options: [.loops, .interrupts])
-        wind.play()
-    }
-
-    /// 게임에서 상대를 쓰러뜨렸을 때.
-    func victory() { play(win) }
-
-    private func play(_ sound: AVAudioPCMBuffer?) {
-        if !engine.isRunning { start() }
-        guard engine.isRunning, let sound else { return }
-        player.scheduleBuffer(sound, at: nil, options: .interrupts)
-        if !player.isPlaying { player.play() }
-    }
-
     func say(_ text: String, rate: Float = 1) {
-        guard let voice else { return }
+        // 말소리는 시스템이 따로 내므로 전체 소리까지 곱한다. 끄면 듣던 음악도 줄이지 않는다.
+        let volume = volumes.gain(.voice) * volumes.gain(.master)
+        guard let voice, volume > 0 else { return }
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let words = AVSpeechUtterance(string: text)
         words.voice = voice
+        words.volume = min(1, volume)
         words.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate)
         synthesizer.speak(words)
     }

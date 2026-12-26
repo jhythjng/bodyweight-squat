@@ -24,7 +24,8 @@ final class LiveWorkout: ObservableObject {
 
     private let library: Library
     private let link = WatchLink()
-    let sounds = Sounds()
+    let volumes = Volumes()
+    private(set) lazy var sounds = Sounds(volumes)
     private var mirror: Mirror?
     private var timer: Timer?
     private var began = Date()
@@ -225,7 +226,7 @@ final class LiveWorkout: ObservableObject {
         if new.sets.count > last.0 {
             restStart = heartRate
             if Game.stage(new.plan) != nil {
-                if settings.chimes { sounds.victory() }
+                sounds.victory()
                 say("처치했습니다. 쉬세요")
             } else {
                 chime(new.sets.last?.reps ?? 0, after: old?.reps ?? 0)
@@ -241,7 +242,7 @@ final class LiveWorkout: ObservableObject {
     }
 
     private func chime(_ reps: Int, after old: Int) {
-        guard reps > old, settings.chimes, !isQuiet else { return }
+        guard reps > old, !isQuiet else { return }
         // 연결이 돌아와 여러 개가 한꺼번에 늘어도 한 번만 울린다.
         sounds.rep(reps / 10 > old / 10 ? 10 : reps)
     }
@@ -258,7 +259,7 @@ final class LiveWorkout: ObservableObject {
         if finished == nil {
             finished = Date()
             if Game.stage(flow.plan) != nil, flow.isComplete {
-                if settings.chimes { sounds.victory() }
+                sounds.victory()
             } else if let last = flow.sets.last, let old, old.isActive { chime(last.reps, after: old.reps) }
         }
         // 워치의 전체 기록을 기다리되, 연결이 끊겼으면 폰에 있는 기록으로 끝낸다.
@@ -297,7 +298,7 @@ final class LiveWorkout: ObservableObject {
         link.send(command)
     }
 
-    private func say(_ text: String) { if settings.speaks, !isQuiet { sounds.say(text) } }
+    private func say(_ text: String) { if !isQuiet { sounds.say(text) } }
 
     /// 웹 게임은 화면이 보이는 동안 제 소리를 낸다.
     private var isQuiet: Bool { Journey.of(plan) != nil && UIApplication.shared.applicationState == .active }

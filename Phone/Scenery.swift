@@ -17,7 +17,7 @@ extension Theme {
 
     // MARK: 하늘
 
-    private func cloudColor(_ q: Double) -> Color { Color(q < 0.45 ? 0xffffff : q < 0.78 ? 0xffd9d2 : 0xc9c4f5) }
+    func cloudColor(_ q: Double) -> Color { Color(q < 0.45 ? 0xffffff : q < 0.78 ? 0xffd9d2 : 0xc9c4f5) }
 
     private func skyBack(_ pen: Pen, _ q: Double, _ t: Double, _ climb: Double) {
         pen.stars(unit((q - 0.55) / 0.25), t, climb)
@@ -26,6 +26,7 @@ extension Theme {
             pen.oval(300, y, 62, 62, Color(0xffe0b0, 0.22))
             pen.oval(300, y, 40, 40, Color(0xffd08a))
         }
+        guard !pen.isStill else { return }
         pen.once(unit((q - 0.7) / 0.12)) { pen in
             pen.moon(38, 214 + 4 * sin(t * 0.7), 21)
             let y = 232 - 4 * sin(t * 0.6)
@@ -35,21 +36,11 @@ extension Theme {
             }
         }
         pen.once(band(q, 0.08, 0.46, 0.08)) { pen in
-            let y = 228 + 7 * sin(t * 0.8), x = 312 + 3 * sin(t * 0.5)
-            pen.oval(x, y, 18, 20, Color(0xff6b4a))
-            pen.oval(x, y, 10, 20, Color(0xffd84d))
-            pen.oval(x, y, 3.6, 20, Color(0xff6b4a))
-            pen.line([(x - 9, y + 17), (x - 4, y + 29)], 1.2, .white)
-            pen.line([(x + 9, y + 17), (x + 4, y + 29)], 1.2, .white)
-            pen.box(x - 5, y + 28, 10, 7, Color(0x8a5a3c))
+            pen.balloon(312 + 3 * sin(t * 0.5), 228 + 7 * sin(t * 0.8))
         }
         pen.once(unit((0.3 - q) / 0.1) * 0.85) { pen in
             for (bx, y, o) in [(28.0, 206.0, 0.0), (52, 220, 1), (24, 232, 2)] {
-                let w = 4 + 3 * sin(t * 7 + o), x = bx + 8 * sin(t * 0.5 + o)
-                pen.stroke(Pen.shape((x - 8, y - w)) {
-                    $0.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: x - 3, y: y - 3))
-                    $0.addQuadCurve(to: CGPoint(x: x + 8, y: y - w), control: CGPoint(x: x + 3, y: y - 3))
-                }, 2, .white)
+                pen.bird(bx + 8 * sin(t * 0.5 + o), y, 4 + 3 * sin(t * 7 + o))
             }
         }
         for i in 0..<7 {
@@ -61,16 +52,34 @@ extension Theme {
 
     // MARK: 물
 
+    /// 수면의 높이. 진행에 따라 차오른다.
+    func waterLevel(_ q: Double) -> Double { 780 * (1 - (0.1 + 0.89 * q)) }
+
+    /// 물결. `o`가 0이면 앞, 1이면 뒤의 물결이다.
+    func ripple(_ x: Double, _ o: Double, _ t: Double, _ splash: Double) -> Double {
+        let slow = o > 0
+        var y = (slow ? -10 : 0) + (slow ? 7 : 5.5) * sin(x * (slow ? 0.021 : 0.026) + (slow ? -t * 1.2 : t * 1.7) + o * 2)
+        y += 3 * sin(x * 0.05 - t * 1.1 + o)
+        return y - splash * exp(-pow((x - 176) / 52, 2)) * cos((1 - splash / 22) * 9)
+    }
+
+    /// 물속으로 비쳐 드는 빛.
+    func shafts(_ pen: Pen, _ t: Double, _ level: Double) {
+        for i in 0..<5 {
+            let n = Double(i), x = 20 + n * 78 + 10 * sin(t * 0.3 + n)
+            pen.fill(Pen.shape((x, level - 10)) {
+                $0.addLines([CGPoint(x: x, y: level - 10), CGPoint(x: x + 26, y: level - 10),
+                             CGPoint(x: x - 26, y: level + 430), CGPoint(x: x - 92, y: level + 430)])
+            }, Color(0xe8ffff, 0.05 + 0.035 * sin(t * 0.8 + n * 2)))
+        }
+    }
+
     private func waterBack(_ pen: Pen, _ q: Double, _ t: Double, _ splash: Double) {
         pen.stars(0.7 * unit((0.6 - q) / 0.3), t, 0)
         pen.once(unit((0.8 - q) / 0.1)) { $0.moon(310, 212, 19) }
-        let level = 780 * (1 - (0.1 + 0.89 * q))
-        func surface(_ x: Double, _ o: Double) -> Double {
-            let slow = o > 0
-            var y = level - (slow ? 10 : 0) + (slow ? 7 : 5.5) * sin(x * (slow ? 0.021 : 0.026) + (slow ? -t * 1.2 : t * 1.7) + o * 2)
-            y += 3 * sin(x * 0.05 - t * 1.1 + o)
-            return y - splash * exp(-pow((x - 176) / 52, 2)) * cos((1 - splash / 22) * 9)
-        }
+        guard !pen.isStill else { return }
+        let level = waterLevel(q)
+        func surface(_ x: Double, _ o: Double) -> Double { level + ripple(x, o, t, splash) }
         func body(_ o: Double) -> Path {
             Pen.shape((0, 800)) { path in
                 for x in stride(from: 0.0, through: 355, by: 5) { path.addLine(to: CGPoint(x: x, y: surface(x, o))) }
@@ -81,24 +90,9 @@ extension Theme {
         let water = body(0)
         pen.fill(water, Pen.fall([(0, Color(0x23a5ba)), (0.4, Color(0x10699a)), (1, Color(0x082c62))], level, max(level + 300, 780)))
         pen.clipped(water) { pen in
-            for i in 0..<5 {
-                let n = Double(i), x = 20 + n * 78 + 10 * sin(t * 0.3 + n)
-                pen.fill(Pen.shape((x, level - 10)) {
-                    $0.addLines([CGPoint(x: x, y: level - 10), CGPoint(x: x + 26, y: level - 10),
-                                 CGPoint(x: x - 26, y: level + 430), CGPoint(x: x - 92, y: level + 430)])
-                }, Color(0xe8ffff, 0.05 + 0.035 * sin(t * 0.8 + n * 2)))
-            }
+            shafts(pen, t, level)
             for (j, weed) in [(8.0, 250.0, 0x1d8f6e as UInt32), (24, 190, 0x2bb07f), (330, 210, 0x2bb07f), (345, 270, 0x1d8f6e)].enumerated() {
-                let color = Color(weed.2)
-                let points = (0...9).map { k -> (Double, Double) in
-                    let n = Double(k)
-                    return (weed.0 + n * 1.5 * sin(t * 1.1 + n * 0.6 + Double(j)), 790 - weed.1 * n / 9)
-                }
-                pen.line(points, 7, color)
-                for k in 2..<9 {
-                    let left = k % 2 == 0
-                    pen.oval(points[k].0 + (left ? -7 : 7), points[k].1, 8, 3.4, color, turn: left ? 0.5 : -0.5)
-                }
+                pen.weed(weed.0, 790, weed.1, Color(weed.2), t, Double(j))
             }
             let school: [(Double, Double, Double, Bool, UInt32, UInt32)] = [
                 (214, 22, 0.95, true, 0xffb347, 0xff7a45), (486, 17, 0.8, false, 0xff8fb0, 0xe2527e),
@@ -111,14 +105,7 @@ extension Theme {
             }
             pen.fade(unit((q - 0.62) / 0.14)) { pen in
                 let f = 0.5 * sin(t * 1.6), x = 422 - loop(t * 9, 520)
-                pen.passing(x) { $0.moved(x, 262 + 6 * sin(t * 0.8)) { pen in
-                    pen.oval(-12, 9, 4, 11, Color(0x6fc48c), turn: 0.7 + f)
-                    pen.oval(12, 9, 3.4, 9, Color(0x6fc48c), turn: -0.6 - f)
-                    pen.oval(-24, -1, 6.5, 5, Color(0x7fd29a))
-                    pen.oval(0, 0, 20, 12, Color(0x3f9d6a))
-                    pen.oval(0, -2, 13, 7, Color(0x58b884))
-                    pen.oval(-26, -2.5, 1.1, 1.1, Color(0x112233))
-                } }
+                pen.passing(x) { $0.moved(x, 262 + 6 * sin(t * 0.8)) { $0.turtle(f) } }
             }
             for i in 0..<16 {
                 let n = Double(i), y = 800 - loop(t * Double(26 + i % 5 * 9) + n * 97, 820)
@@ -173,12 +160,10 @@ extension Theme {
                 }
             }
         }
+        guard !pen.isStill else { return }
         pen.once(band(q, -0.2, 0.44, 0.1)) { pen in
             for (bx, by, color, o) in [(300.0, 232.0, 0xffd84d as UInt32, 0.0), (52, 330, 0xff9ac0, 2)] {
-                let x = bx + 14 * sin(t * 0.6 + o), y = by + 9 * sin(t * 0.9 + o), w = 2 + 5 * abs(sin(t * 8 + o))
-                pen.oval(x - w, y - 2, w, 6, Color(color), turn: 0.3)
-                pen.oval(x + w, y - 2, w, 6, Color(color), turn: -0.3)
-                pen.line([(x, y - 5), (x, y + 5)], 1.8, Color(0x33241c))
+                pen.butterfly(bx + 14 * sin(t * 0.6 + o), by + 9 * sin(t * 0.9 + o), 2 + 5 * abs(sin(t * 8 + o)), Color(color))
             }
         }
         pen.fade(band(q, 0.36, 0.82, 0.1)) { pen in
@@ -190,17 +175,8 @@ extension Theme {
             }
         }
         pen.once(unit((q - 0.7) / 0.1)) { pen in
-            let x = 306.0, y = 236.0
-            pen.line([(352, y + 17), (286, y + 14)], 6, trunk)
-            pen.oval(x, y, 11, 14, Color(0x8a6748))
-            pen.oval(x, y + 4, 7, 8.5, Color(0xc9a67c))
-            for o in [-4.5, 4.5] {
-                pen.oval(x + o, y - 6, 4.6, 4.6, Color(0xfff2c8))
-                if loop(t, 5) > 0.16 { pen.oval(x + o, y - 6, 2.3, 2.3, Color(0x22160e)) }
-            }
-            pen.fill(Pen.shape((x - 1.8, y - 3)) {
-                $0.addLines([CGPoint(x: x - 1.8, y: y - 3), CGPoint(x: x + 1.8, y: y - 3), CGPoint(x: x, y: y + 1)])
-            }, Color(0xffa53d))
+            pen.line([(352, 253), (286, 250)], 6, trunk)
+            pen.owl(306, 236, isAwake: loop(t, 5) > 0.16)
         }
         pen.fireflies(18, unit((q - 0.6) / 0.16), t, climb)
     }
@@ -228,11 +204,11 @@ extension Theme {
             pen.clipped(stripes) { $0.fill(Pen.ovalPath(300, y, r, r), Pen.fall([(0, Color(0xffe07a)), (1, Color(0xff4f9e))], y - r, y + r)) }
         }
         pen.buildings(300 + q * 190, 5, Color(q < 0.5 ? 0x5a2a86 : 0x251c66), [Color(0xffb8e6), Color(0xffd98a)], 0.8, count: 14)
-        for (i, c) in [(186.0, 34.0, true, 0xff6fd0 as UInt32), (470, 26, false, 0x4ff0ff), (226, 22, false, 0xffe07a)].enumerated() {
+        if !pen.isStill { for (i, c) in [(186.0, 34.0, true, 0xff6fd0 as UInt32), (470, 26, false, 0x4ff0ff), (226, 22, false, 0xffe07a)].enumerated() {
             let u = loop(t * c.1 + Double(i) * 170, 480) - 60
             let x = c.2 ? u : 352 - u
             pen.passing(x) { $0.car(x, c.0 + 3 * sin(t + Double(i)), Color(c.3), right: c.2) }
-        }
+        } }
         pen.buildings(392 + q * 330, 17, Color(q < 0.5 ? 0x2a1458 : 0x130c3c), [Color(0x4ff0ff), Color(0xff7ad6), Color(0xffe07a)], 1.15)
     }
 

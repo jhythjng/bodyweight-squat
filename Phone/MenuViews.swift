@@ -317,6 +317,7 @@ struct DaysView: View {
 }
 
 struct SettingsView: View {
+    @EnvironmentObject private var volumes: Volumes
     @EnvironmentObject private var library: Library
     @Environment(\.theme) private var theme
     @Binding var page: Page
@@ -344,9 +345,17 @@ struct SettingsView: View {
             Text("나이로 최대 심박수를 어림잡습니다. 지금은 \(220 - library.settings.age)입니다. 강도 구분에 씁니다.")
                 .text(14).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
-                toggle("한 개, 열 개마다 효과음", $library.settings.chimes)
-                RowLine()
-                toggle("아이폰이 말로 알려 주기", $library.settings.speaks)
+                Button { volumes.isShown = true } label: {
+                    HStack {
+                        Text("소리 크기").text(16)
+                        Spacer()
+                        Text(volumes[.master] == 0 ? "끔" : "\(Int(volumes[.master]))%").text(16).foregroundStyle(theme.quiet).monospacedDigit()
+                        Image(systemName: "chevron.right").text(14, .semibold).foregroundStyle(theme.quiet)
+                    }
+                    .frame(minHeight: px(47))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Springy())
                 RowLine()
                 toggle("운동 중 화면 켜 두기", $library.settings.staysAwake)
             }

@@ -58,6 +58,7 @@ struct GameLive: View {
                 Text(flow.isPaused ? "일시정지됨" : stage.name).text(18, .bold)
                 Spacer()
                 ConnectionLabel()
+                SoundButton()
             }
             VStack(spacing: px(7)) {
                 HStack(alignment: .firstTextBaseline) {

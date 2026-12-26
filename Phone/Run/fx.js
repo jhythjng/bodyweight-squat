@@ -22,9 +22,13 @@ function makeFX(R,scene,cam){
  const brM=sm({m:{value:main.texture},px:{value:new T.Vector2()}},`uniform sampler2D m;uniform vec2 px;vec3 g(vec2 o){vec3 c=min(texture2D(m,v+o*px).rgb,vec3(6.));float l=max(c.r,max(c.g,c.b));return c*smoothstep(.95,1.7,l);}
   void main(){gl_FragColor=vec4((g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.)))*.25,1.);}`);
  const blM=sm({m:{value:null},s:{value:new T.Vector2()}},`uniform sampler2D m;uniform vec2 s;void main(){vec3 c=texture2D(m,v).rgb*.227;c+=(texture2D(m,v+s*1.385).rgb+texture2D(m,v-s*1.385).rgb)*.316;c+=(texture2D(m,v+s*3.231).rgb+texture2D(m,v-s*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}`);
- const mix={m:{value:main.texture},a:{value:ao.texture},b:{value:b1.texture},c:{value:c1.texture},ap:{value:new T.Vector2()},glow:{value:.6},ex:{value:1},warm:{value:new T.Vector3(1,1,1)},useAO:{value:1}};
- const fin=sm(mix,`uniform sampler2D m,a,b,c;uniform vec2 ap;uniform float glow,ex,useAO;uniform vec3 warm;
-  void main(){vec3 k=texture2D(m,v).rgb;float o=1.;if(useAO>.5)o=(texture2D(a,v+ap*vec2(-1.,-1.)).r+texture2D(a,v+ap*vec2(1.,-1.)).r+texture2D(a,v+ap*vec2(-1.,1.)).r+texture2D(a,v+ap).r)*.25;
+ const mix={m:{value:main.texture},one:{value:new T.Vector2()},crisp:{value:0},a:{value:ao.texture},b:{value:b1.texture},c:{value:c1.texture},ap:{value:new T.Vector2()},glow:{value:.6},ex:{value:1},warm:{value:new T.Vector3(1,1,1)},useAO:{value:1}};
+ const fin=sm(mix,`uniform sampler2D m,a,b,c;uniform vec2 ap,one;uniform float crisp;uniform float glow,ex,useAO;uniform vec3 warm;
+  void main(){vec3 k=texture2D(m,v).rgb;float o=1.;
+   // 티비: 작게 그려 4K로 늘린 그림의 윤곽을 또렷하게. 둘레보다 밝거나 어두워지지는 않게 한다
+   if(crisp>0.){vec3 n=texture2D(m,v+vec2(0.,one.y)).rgb,s=texture2D(m,v-vec2(0.,one.y)).rgb,e=texture2D(m,v+vec2(one.x,0.)).rgb,w=texture2D(m,v-vec2(one.x,0.)).rgb;
+    k=clamp(k+(k*4.-n-s-e-w)*crisp,min(k,min(min(n,s),min(e,w))),max(k,max(max(n,s),max(e,w))));}
+   if(useAO>.5)o=(texture2D(a,v+ap*vec2(-1.,-1.)).r+texture2D(a,v+ap*vec2(1.,-1.)).r+texture2D(a,v+ap*vec2(-1.,1.)).r+texture2D(a,v+ap).r)*.25;
    k*=mix(vec3(.16,.13,.22),vec3(1.),o);k+=(texture2D(b,v).rgb*.55+texture2D(c,v).rgb*.7)*glow;k*=ex*warm;
    k=mix(k,1.-exp(-(k-.62)/.38)*.38,step(.62,k));
    float l=dot(k,vec3(.2126,.7152,.0722));k=max(mix(vec3(l),k,1.12),0.);k=mix(k,k*k*(3.-2.*k),.16);
@@ -33,8 +37,8 @@ function makeFX(R,scene,cam){
    #include <colorspace_fragment>
    gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}`);
  const pass=(m,t)=>{quad.material=m;R.setRenderTarget(t);R.render(qs,qc)};
- let q=2;const fx={mix,get q(){return q},set q(v){q=v;mix.useAO.value=v>1?1:0},
-  size(){R.getDrawingBufferSize(px);const w=px.x,h=px.y;main.setSize(w,h);ao.setSize(w>>1,h>>1);b1.setSize(w>>2,h>>2);b2.setSize(w>>2,h>>2);c1.setSize(w>>4,h>>4);c2.setSize(w>>4,h>>4);aoM.uniforms.px.value=new T.Vector2(1/w,1/h);brM.uniforms.px.value.set(1/w,1/h);mix.ap.value.set(2/w,2/h)},
+ let q=2,part=1;const fx={mix,get part(){return part},set part(v){part=v;fx.size()},get q(){return q},set q(v){q=v;mix.useAO.value=v>1?1:0},
+  size(){R.getDrawingBufferSize(px);const w=Math.round(px.x*part),h=Math.round(px.y*part);px.set(w,h);mix.one.value.set(1/w,1/h);mix.crisp.value=part<.99?.3:0;main.setSize(w,h);ao.setSize(w>>1,h>>1);b1.setSize(w>>2,h>>2);b2.setSize(w>>2,h>>2);c1.setSize(w>>4,h>>4);c2.setSize(w>>4,h>>4);aoM.uniforms.px.value=new T.Vector2(1/w,1/h);brM.uniforms.px.value.set(1/w,1/h);mix.ap.value.set(2/w,2/h)},
   render(){tanv.value.set(tan2(cam.fov)*cam.aspect,tan2(cam.fov));near.value=cam.near;lift.value=cam.view&&cam.view.enabled?2*cam.view.offsetY/cam.view.fullHeight:0;far.value=cam.far;R.setRenderTarget(main);R.render(scene,cam);const inf=[R.info.render.calls,R.info.render.triangles];fx.info=inf;const s=R.shadowMap.autoUpdate;R.shadowMap.autoUpdate=false;
    if(q>1)pass(aoM,ao);pass(brM,b1);const g=(a,b,x,y)=>{blM.uniforms.m.value=a.texture;blM.uniforms.s.value.set(x,y);pass(blM,b)};
    g(b1,b2,1/b1.width,0);g(b2,b1,0,1/b1.height);g(b1,c2,1/c1.width,0);g(c2,c1,0,1/c1.height);g(c1,c2,2/c1.width,0);g(c2,c1,0,2/c1.height);pass(fin,null);R.shadowMap.autoUpdate=s}};

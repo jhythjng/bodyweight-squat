@@ -23,6 +23,7 @@ struct PhoneApp: App {
                 .environmentObject(live)
                 .environmentObject(web)
                 .environmentObject(tv)
+                .environmentObject(live.volumes)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
@@ -69,6 +70,7 @@ struct RootView: View {
     @EnvironmentObject private var live: LiveWorkout
     @EnvironmentObject private var web: WebGame
     @EnvironmentObject private var tv: TV
+    @EnvironmentObject private var volumes: Volumes
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -128,14 +130,15 @@ struct RootView: View {
         .onChange(of: tv.isOn) {
             stayAwake()
             isAsking = false
-            web.move(to: tv.size, scale: tv.scale)
         }
+        .onChange(of: tv.dots) { web.move(to: tv.size, scale: tv.scale) }
         .onChange(of: journey, initial: true) { if let journey { web.open(journey) } else { web.close() } }
         .onAppear { web.onClose = { page = cameFrom } }
         .onChange(of: page, initial: true) { old, new in
             if case .web = new { if case .web = old {} else { cameFrom = old } }
             library.visiting = new.tab == .game ? Theme.game.id : nil
         }
+        .sheet(isPresented: $volumes.isShown) { SoundPanel() }
         .alert(live.problem == nil ? "기록을 처리하지 못했습니다" : "워치와 연결하지 못했습니다", isPresented: hasProblem) {
             Button("확인") {}
         } message: {
@@ -285,6 +288,7 @@ struct RootView: View {
         case "days": page = .days("five")
         default: break
         }
+        if defaults.bool(forKey: "sound") { DispatchQueue.main.asyncAfter(deadline: .now() + max(1, defaults.double(forKey: "after"))) { volumes.isShown = true } }
         if defaults.integer(forKey: "stage") > 0 {
             live.start(Game.stages[defaults.integer(forKey: "stage") - 1].plan(library.settings))
             if defaults.string(forKey: "press") == "stop" {

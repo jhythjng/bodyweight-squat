@@ -55,12 +55,12 @@ struct TVGuide: View {
 
 /// 스키의 산과 달리기의 코스를 고르는 리모컨. 고른 것은 티비에 바로 보인다.
 struct RemotePick: View {
+    @EnvironmentObject private var volumes: Volumes
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var web: WebGame
     @Environment(\.theme) private var theme
     let journey: Journey
     let close: () -> Void
-    @State private var hears = false
 
     var body: some View {
         VStack(spacing: px(11)) {
@@ -69,7 +69,7 @@ struct RemotePick: View {
                 Spacer()
                 Label("티비를 보면서 고르세요", systemImage: "tv.fill").text(15, .semibold)
                 Spacer()
-                square("speaker.wave.2.fill", "소리 설정") { hears = true }
+                square("speaker.wave.2.fill", "소리 설정") { volumes.isShown = true }
             }
             if let menu = web.menu { choices(menu) } else {
                 Spacer()
@@ -79,7 +79,6 @@ struct RemotePick: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .sheet(isPresented: $hears) { SoundPanel() }
     }
 
     private func square(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -142,64 +141,17 @@ struct RemotePick: View {
     }
 }
 
-/// 게임 소리. 운동을 멈추지 않고 바꾼다.
-private struct SoundPanel: View {
-    @EnvironmentObject private var web: WebGame
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: px(16)) {
-            Text("소리").text(24, .bold)
-            Text("스쿼트할 때").text(16, .bold)
-            Segments(choices: [("mel", "멜로디"), ("call", "구호"), ("num", "숫자"), ("off", "끔")],
-                     value: Binding(get: { web.menu?.rep ?? "mel" }, set: { web.pick(.init(rep: $0)) }))
-            Text("둘레 소리").text(16, .bold)
-            VolumeBar()
-            WideButton("닫기", .white) { dismiss() }
-        }
-        .padding(px(22))
-        .foregroundStyle(.white)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(theme.base.ignoresSafeArea())
-        .presentationDetents([.height(px(370))])
-        .dynamicTypeSize(...DynamicTypeSize.large)
-    }
-}
-
-/// 바람과 둘레 소리의 크기. 0은 끔, 50은 원래 크기.
-private struct VolumeBar: View {
-    @EnvironmentObject private var web: WebGame
-    @State private var value: Double?
-
-    var body: some View {
-        let shown = value ?? Double(web.menu?.vol ?? 50)
-        HStack(spacing: px(12)) {
-            Image(systemName: shown == 0 ? "speaker.slash.fill" : "speaker.fill").text(16).frame(width: px(24))
-            Slider(value: Binding(get: { shown }, set: {
-                value = $0
-                web.pick(.init(vol: Int($0)))
-            }), in: 0...100, step: 5) { isMoving in if !isMoving { value = nil } }
-                .accessibilityLabel("둘레 소리 크기")
-            Text(shown == 0 ? "끔" : "\(Int(shown))%").text(16, .bold).monospacedDigit().frame(width: px(52), alignment: .trailing)
-        }
-        .frame(minHeight: 44)
-    }
-}
-
 /// 운동과 휴식의 리모컨. 모든 운동이 같이 쓴다.
 struct RemoteView: View {
     @EnvironmentObject private var live: LiveWorkout
     @EnvironmentObject private var web: WebGame
     @Environment(\.theme) private var theme
     @Binding var isAsking: Bool
-    @State private var hears = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
             if let flow = live.flow { content(flow, live.now) }
         }
-        .sheet(isPresented: $hears) { SoundPanel() }
     }
 
     private func content(_ flow: WorkoutFlow, _ now: Date) -> some View {
@@ -211,13 +163,7 @@ struct RemoteView: View {
                 Label(flow.isPaused ? "일시정지됨" : plan.title, systemImage: "tv.fill").text(18, .bold).lineLimit(1)
                 Spacer()
                 ConnectionLabel()
-                if web.web != nil {
-                    Button { hears = true } label: {
-                        Image(systemName: "speaker.wave.2.fill").text(17, .bold).frame(width: 44, height: 44).background(theme.control, in: Circle())
-                    }
-                    .buttonStyle(Springy())
-                    .accessibilityLabel("소리 설정")
-                }
+                SoundButton()
             }
             .frame(minHeight: 44)
             if live.isLost { LostNote() }

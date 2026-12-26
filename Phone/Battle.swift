@@ -134,77 +134,126 @@ final class Battle {
         }
     }
 
-    /// `wide`는 티비에서 좌우로 보이는 자리다. 티비에서는 먼 풍경과 글자 뒤 그늘을 부르는 쪽이 그린다.
-    func draw(_ outer: Pen, _ theme: Theme, width: Double, wide: ClosedRange<Double>? = nil) {
-        let z = width / Pen.width, floor = stage.maxY / z - (wide == nil ? 26 : 0), t = isStill ? 0 : time
+    func draw(_ outer: Pen, _ theme: Theme, width: Double) {
+        let z = width / Pen.width, floor = stage.maxY / z - 26, t = isStill ? 0 : time
         guard stage.width > 0 else { return theme.back(outer, theme.battle, t, 0) }
         var pen = outer
         pen.g.translateBy(x: shake * sin(time * 71), y: shake * 0.6 * cos(time * 83))
-        if let wide {
-            pen.tiled(wide) { theme.arena($0, floor + 4, t) }
-        } else {
-            theme.back(pen, theme.battle, t, t * 0.1)
-            theme.arena(pen, floor + 4, t)
-            // 글자가 놓이는 위와 아래를 어둡게 한다.
-            pen.fill(Path(CGRect(x: -10, y: -10, width: 372, height: 420)), Pen.fall([
-                (0, theme.base.opacity(0.82)), (0.6, theme.base.opacity(0.55)), (1, theme.base.opacity(0))], 0, 400))
-            pen.fill(Path(CGRect(x: -10, y: floor + 14, width: 372, height: 800)), Pen.fall([
-                (0, theme.base.opacity(0)), (0.12, theme.base.opacity(0.7)), (1, theme.base.opacity(0.92))], floor + 14, 780))
-        }
+        theme.back(pen, theme.battle, t, t * 0.1)
+        theme.arena(pen, floor + 4, t)
+        // 글자가 놓이는 위와 아래를 어둡게 한다.
+        pen.fill(Path(CGRect(x: -10, y: -10, width: 372, height: 420)), Pen.fall([
+            (0, theme.base.opacity(0.82)), (0.6, theme.base.opacity(0.55)), (1, theme.base.opacity(0))], 0, 400))
+        pen.fill(Path(CGRect(x: -10, y: floor + 14, width: 372, height: 800)), Pen.fall([
+            (0, theme.base.opacity(0)), (0.12, theme.base.opacity(0.7)), (1, theme.base.opacity(0.92))], floor + 14, 780))
         pen.g.translateBy(x: 0, y: floor)
-        foe(pen, theme, t)
-        hero(pen, theme, t)
-        for s in sparks {
-            if s.isStar { pen.fill(Self.star(s.x, s.y, s.size * 1.5, time * 4), s.color.opacity(unit(s.life * 1.6))) }
-            else { pen.oval(s.x, s.y, s.size * s.life, s.size * s.life, s.color) }
+        for actor in Actor.allCases { draw(actor, pen, theme) }
+        if flash > 0 { outer.fill(Path(CGRect(x: -400, y: -400, width: 1200, height: 1600)), .white.opacity(flash * 0.45)) }
+    }
+
+    /// 따로 움직이는 것들. 티비에서는 저마다 작은 자리에 그려서 화면 전체를 다시 그리지 않는다.
+    /// 큰 화면이 통째로 흔들리거나 번쩍이면 깜박이는 것처럼 보이므로 티비에서는 흔들림과 번쩍임을 쓰지 않는다.
+    enum Actor: CaseIterable { case foe, hero, slash, sparks, notes, combo }
+
+    /// 그릴 것이 있는 자리. 바닥이 0이다. 없으면 그리지 않아도 된다.
+    func place(_ actor: Actor) -> CGRect? {
+        switch actor {
+        case .foe:
+            guard let monster, death.map({ $0 < 0.55 && !isStill }) ?? true else { return nil }
+            let at = foeAt, r = monster.isBoss ? 1.42 : 1.0
+            return CGRect(x: at.x - 84 * r, y: at.y - 122 * r, width: 168 * r, height: 134 * r)
+        case .hero:
+            let at = heroAt
+            return CGRect(x: at.x - 68, y: at.y - 130, width: 154, height: 142)
+        case .slash: return strike > 0.13 && strike < 0.43 && !isStill ? CGRect(x: foeX - 76, y: -136, width: 130, height: 150) : nil
+        case .sparks:
+            guard let first = sparks.first else { return nil }
+            var box = CGRect(x: first.x, y: first.y, width: 0, height: 0)
+            for s in sparks { box = box.union(CGRect(x: s.x, y: s.y, width: 0, height: 0)) }
+            return box.insetBy(dx: -14, dy: -14)
+        case .notes:
+            guard let first = notes.first else { return nil }
+            var box = CGRect(x: first.x, y: first.y, width: 0, height: 0)
+            for n in notes { box = box.union(CGRect(x: n.x - 80, y: n.y - 22, width: 160, height: 46)) }
+            return box
+        case .combo: return combo >= 2 ? CGRect(x: heroX - 62, y: -168, width: 112, height: 40) : nil
         }
-        for n in notes {
-            let size = n.isBig ? 32.0 : 25, text = Text(n.text).font(.system(size: size, weight: .heavy, design: .rounded))
-            var g = pen.g
-            g.opacity = unit(n.life * 2.5)
-            g.draw(text.foregroundStyle(.black.opacity(0.65)), at: CGPoint(x: n.x + 1.5, y: n.y + 2.5))
-            g.draw(text.foregroundStyle(n.isBig ? Color(0xffe066) : .white), at: CGPoint(x: n.x, y: n.y))
-        }
-        if combo >= 2 {
+    }
+
+    func draw(_ actor: Actor, _ pen: Pen, _ theme: Theme) {
+        let t = isStill ? 0 : time
+        switch actor {
+        case .foe: foe(pen, theme, t)
+        case .hero: hero(pen, theme, t)
+        case .slash: slash(pen)
+        case .sparks:
+            for s in sparks {
+                if s.isStar { pen.fill(Self.star(s.x, s.y, s.size * 1.5, time * 4), s.color.opacity(unit(s.life * 1.6))) }
+                else { pen.oval(s.x, s.y, s.size * s.life, s.size * s.life, s.color) }
+            }
+        case .notes:
+            for n in notes {
+                let size = n.isBig ? 32.0 : 25, text = Text(n.text).font(.system(size: size, weight: .heavy, design: .rounded))
+                var g = pen.g
+                g.opacity = unit(n.life * 2.5)
+                g.draw(text.foregroundStyle(.black.opacity(0.65)), at: CGPoint(x: n.x + 1.5, y: n.y + 2.5))
+                g.draw(text.foregroundStyle(n.isBig ? Color(0xffe066) : .white), at: CGPoint(x: n.x, y: n.y))
+            }
+        case .combo:
+            guard combo >= 2 else { return }
             let fresh = 1 + 0.25 * max(0, 1 - since * 3)
             pen.moved(heroX - 6, -148, scale: isStill ? 1 : fresh) {
                 $0.box(-42, -14, 84, 28, .black.opacity(0.6), radius: 14)
                 $0.g.draw(Text("콤보 \(combo)").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(theme.accent), at: .zero)
             }
         }
-        if flash > 0 { outer.fill(Path(CGRect(x: -400, y: -400, width: 1200, height: 1600)), .white.opacity(flash * 0.45)) }
     }
+
+    /// 상대가 선 자리.
+    private var foeAt: CGPoint {
+        if let death { let k = unit(death / 0.55); return CGPoint(x: foeX + 60 * k, y: -90 * k) }
+        let come = isStill ? 1 : 1 - pow(1 - unit(entry / 0.8), 3), back = strike < 1 ? 16 * power * hurt : 0
+        return CGPoint(x: foeX + back + (1 - come) * 130, y: 0)
+    }
+
+    /// 용사가 선 자리.
+    private var heroAt: CGPoint {
+        let go = isStill ? 0 : strike < 0.2 ? ease(strike / 0.2) : 1 - ease((strike - 0.38) / 0.62)
+        let arc = isStill || strike >= 1 ? 0 : sin(unit(strike / 0.3) * .pi) * 40 + sin(unit((strike - 0.38) / 0.62) * .pi) * 18
+        return CGPoint(x: heroX + go * 104, y: -arc)
+    }
+
+    private func ease(_ v: Double) -> Double { let u = unit(v); return u * u * (3 - 2 * u) }
 
     private func foe(_ pen: Pen, _ theme: Theme, _ t: Double) {
         guard let monster else { return }
-        let size = monster.isBoss ? 1.42 : 1.0, come = isStill ? 1 : 1 - pow(1 - unit(entry / 0.8), 3)
-        let back = strike < 1 ? 16 * power * hurt : 0
+        let size = monster.isBoss ? 1.42 : 1.0, at = foeAt
         if let death {
             let k = unit(death / 0.55)
             guard k < 1, !isStill else { return }
             pen.fade(1 - k) { pen in
-                pen.moved(foeX + 60 * k, -90 * k, turn: k * 2.4) { monster.draw($0, theme.id, t, hurt: 1, scale: size * (1 - k * 0.5)) }
+                pen.moved(at.x, at.y, turn: k * 2.4) { monster.draw($0, theme.id, t, hurt: 1, scale: size * (1 - k * 0.5)) }
             }
         } else {
-            pen.fade(come) { pen in
-                pen.moved(foeX + back + (1 - come) * 130, 0) { monster.draw($0, theme.id, t, hurt: hurt, scale: size) }
+            pen.fade(isStill ? 1 : 1 - pow(1 - unit(entry / 0.8), 3)) { pen in
+                pen.moved(at.x, at.y) { monster.draw($0, theme.id, t, hurt: hurt, scale: size) }
             }
         }
     }
 
     private func hero(_ pen: Pen, _ theme: Theme, _ t: Double) {
-        func ease(_ v: Double) -> Double { let u = unit(v); return u * u * (3 - 2 * u) }
-        let go = isStill ? 0 : strike < 0.2 ? ease(strike / 0.2) : 1 - ease((strike - 0.38) / 0.62)
-        let arc = isStill || strike >= 1 ? 0 : sin(unit(strike / 0.3) * .pi) * 40 + sin(unit((strike - 0.38) / 0.62) * .pi) * 18
         // 때리지 않을 때는 앉았다 일어나며 다음 한 개를 이끈다.
         let c = since - 0.8
         let dip = isStill || !isFighting || strike < 1 ? 0 : max(0, ease((c - 0.1) / 0.7) * (1 - ease((c - 1.2) / 0.5)))
         let swing = strike < 1 && !isStill ? (strike < 0.12 ? -1.5 : -1.5 + 2.7 * ease((strike - 0.12) / 0.12)) : 0
-        let x = heroX + go * 104, size = 128.0
-        if level >= 30 { pen.oval(x, -56, 56, 66, Color(0xfff0a0, 0.16 + 0.06 * sin(t * 3))) }
-        pen.moved(x, -arc - size * 0.967 + size / 2) {
+        let at = heroAt, size = 128.0
+        if level >= 30 { pen.oval(at.x, -56, 56, 66, Color(0xfff0a0, 0.16 + 0.06 * sin(t * 3))) }
+        pen.moved(at.x, at.y - size * 0.967 + size / 2) {
             Figure.draw($0, theme, squat: dip, arms: 0, size: size, raised: true, level: level, swing: swing, time: t)
         }
+    }
+
+    private func slash(_ pen: Pen) {
         if strike > 0.13, strike < 0.43, !isStill {
             let k = (strike - 0.13) / 0.3, color = level >= 20 ? Color(0xff8a2b) : power > 1 ? Color(0xffe066) : .white
             pen.fade(1 - k) { pen in
@@ -234,10 +283,9 @@ extension Theme {
         switch id {
         case "water":
             pen.hills(y, Color(0xb79a62), Color(0xd9bd80))
+            guard !pen.isStill else { return }
             for (x, h) in [(24.0, 54.0), (40, 36), (322, 60), (338, 40)] {
-                pen.stroke(Pen.shape((x, y + 8)) {
-                    $0.addQuadCurve(to: CGPoint(x: x + 8 * sin(t + x), y: y - h), control: CGPoint(x: x - 10 * sin(t * 1.1 + x), y: y - h / 2))
-                }, 7, Color(0x2f9a78))
+                pen.grass(x, y, h, t)
             }
         case "fire":
             pen.hills(y, Color(0x3a1a20), Color(0x4a242a))
@@ -265,6 +313,7 @@ extension Theme {
             pen.line(line, 11, Color(0xff5a1f, 0.5 * glow))
             pen.line(line, 5, Color(0xffc04d, glow))
         }
+        guard !pen.isStill else { return }
         for i in 0..<26 {
             let n = Double(i), k = loop(t * (0.1 + Double(i % 4) * 0.03) + n * 0.37, 1)
             pen.oval(loop(n * 71 + 24 * sin(t * 0.8 + n), 352), 660 - k * 620, 2.4 * (1 - k * 0.5), 2.4 * (1 - k * 0.5), Color(i % 3 == 0 ? 0xffe066 : 0xff8a3a).opacity(1 - k))

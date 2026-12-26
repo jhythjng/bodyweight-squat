@@ -5,13 +5,16 @@ import SwiftUI
 final class TV: ObservableObject {
     /// 티비 화면의 크기. 이어져 있지 않으면 없다.
     @Published private(set) var size: CGSize?
-    private(set) var scale: CGFloat = 1
+    @Published private(set) var scale: CGFloat = 1
     /// 아이폰에서 고르고 있는 몬스터 대결의 스테이지.
     @Published var stage: Int?
     /// 끄면 아이폰 화면이 그대로 티비에 비친다.
     @Published var isWanted: Bool { didSet { UserDefaults.standard.set(!isWanted, forKey: "plainTV") } }
 
     var isOn: Bool { size != nil }
+
+    /// 티비가 실제로 보여 주는 점의 수.
+    var dots: CGSize? { size.map { CGSize(width: $0.width * scale, height: $0.height * scale) } }
 
     /// 다시 이을 때 새 화면이 먼저 생기고 옛 화면이 나중에 사라지기도 한다. 마지막으로 생긴 화면만 믿는다.
     private var screen: UUID?
@@ -21,14 +24,18 @@ final class TV: ObservableObject {
     func attach(_ screen: UUID, _ size: CGSize, _ scale: CGFloat) {
         guard size.width > 0 else { return }
         self.screen = screen
-        self.scale = scale
+        if self.scale != scale { self.scale = scale }
         if self.size != size { self.size = size }
     }
 
     func detach(_ screen: UUID) {
         guard self.screen == screen else { return }
         self.screen = nil
-        size = nil
+        // 무선으로 이으면 잠깐 끊겼다 바로 돌아오기도 한다. 그때마다 화면을 다시 만들면 깜박이므로 조금 기다린다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.screen == nil else { return }
+            size = nil
+        }
     }
 }
 
@@ -83,12 +90,83 @@ struct TVView: View {
                 .onDisappear { tv.detach(id) }
         }
         .background(.black)
+        .background(Probe())
         .ignoresSafeArea()
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(.large)
         // 아이폰의 화면 읽기가 티비의 글자까지 읽지 않게 한다. 같은 내용이 리모컨에 있다.
         .accessibilityHidden(true)
+    }
+}
+
+/// 티비가 낼 수 있는 가장 선명한 크기로 바꾸고, 화면이 얼마나 매끄러운지 적어 둔다.
+private struct Probe: UIViewRepresentable {
+    final class Eye: UIView {
+        private var link: CADisplayLink?
+        /// 한 번 되돌렸으면 다시 바꾸지 않는다. 바꿨다 되돌리기를 되풀이하면 화면이 깜박인다.
+        private static var isRefused = false
+        private var last = 0.0, since = 0.0, count = 0, late = 0
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            link?.invalidate()
+            link = nil
+            guard let screen = window?.windowScene?.screen, screen != UIScreen.main else { return }
+            sharpen(screen)
+            TV.speed = screen.maximumFramesPerSecond > 0 ? screen.maximumFramesPerSecond : 60
+            link = screen.displayLink(withTarget: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        }
+
+        /// 4K 티비여도 처음에는 작은 크기로 이어지기도 한다.
+        private func sharpen(_ screen: UIScreen) {
+            // 가장자리를 줄여 맞추면 흐려진다. 글자는 이미 가장자리에서 떨어져 있다.
+            screen.overscanCompensation = .none
+            let old = screen.currentMode
+            guard !Self.isRefused, let best = screen.availableModes.filter({ $0.size.width <= 3840 }).max(by: { $0.size.width < $1.size.width }),
+                  best.size.width > old?.size.width ?? 0 else { return }
+            screen.currentMode = best
+            // 선명해도 움직임이 끊기는 크기면 되돌린다.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                guard screen.maximumFramesPerSecond < 50, let old else { return }
+                Self.isRefused = true
+                screen.currentMode = old
+            }
+        }
+
+        /// 10초마다 티비의 크기와 1초에 바뀐 횟수를 최근 것만 남긴다. 끊긴다고 할 때 꺼내 본다.
+        @objc private func tick(_ link: CADisplayLink) {
+            let now = CACurrentMediaTime()
+            if last > 0, now - last > 0.034 { late += 1 }
+            last = now
+            count += 1
+            if since == 0 { since = now; count = 0; late = 0 }
+            guard now - since > 10, let screen = window?.windowScene?.screen else { return }
+            let size = screen.currentMode?.size ?? .zero
+            TV.note("\(Int(size.width))x\(Int(size.height)) \(screen.scale) \(Int((Double(count) / (now - since)).rounded()))/\(screen.maximumFramesPerSecond) late \(late)")
+            since = now; count = 0; late = 0
+        }
+    }
+
+    func makeUIView(context: Context) -> Eye {
+        let eye = Eye()
+        eye.isUserInteractionEnabled = false
+        return eye
+    }
+
+    func updateUIView(_ view: Eye, context: Context) {}
+    static func dismantleUIView(_ view: Eye, coordinator: ()) { view.removeFromSuperview() }
+}
+
+extension TV {
+    /// 티비가 1초에 바뀌는 횟수.
+    fileprivate(set) static var speed = 60
+
+    static func note(_ line: String) {
+        let old = UserDefaults.standard.stringArray(forKey: "tvPace") ?? []
+        let all: [String] = old.suffix(119) + ["\(Date().formatted(.iso8601)) \(line)"]
+        UserDefaults.standard.set(all, forKey: "tvPace")
     }
 }
 
@@ -141,110 +219,6 @@ private struct TVScreen: View {
                     .background(Color(0x3d2a08), in: RoundedRectangle(cornerRadius: u(20)))
                     .padding(.trailing, u(60)).padding(.bottom, u(150))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            }
-        }
-    }
-}
-
-// MARK: 풍경
-
-/// 티비의 풍경. 먼 풍경은 작게, 사람과 상대는 크게 그리고, 글자가 놓이는 왼쪽을 어둡게 한다.
-struct TVScene: View {
-    enum Cast {
-        case none
-        case climb(Climb)
-        case battle(Battle, level: Int)
-        /// 스테이지를 고를 때. 용사 앞에 상대가 줄지어 선다.
-        case lineup(Game.Stage, level: Int)
-    }
-
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    let theme: Theme
-    let cast: Cast
-    var isPaused = false
-    /// 화면 전체를 어둡게 하는 정도.
-    var veil = 0.0
-
-    /// 먼 풍경의 크기. 1280 가운데 800이 보인다.
-    private static let far = 1.6
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: isStill && !isLive)) { timeline in
-            Canvas(opaque: true) { context, size in
-                var pen = Pen(g: context)
-                let k = size.width / 1280
-                pen.g.scaleBy(x: k, y: k)
-                paint(pen, k, timeline.date)
-            }
-        }
-        .grayscale(isPaused ? 1 : 0)
-        .brightness(isPaused ? -0.18 : 0)
-        .overlay {
-            LinearGradient(stops: [.init(color: theme.base.opacity(0.86), location: 0), .init(color: theme.base.opacity(0.72), location: 0.26), .init(color: theme.base.opacity(0), location: 0.52)],
-                           startPoint: .leading, endPoint: .trailing)
-            theme.base.opacity(veil)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var isLive: Bool {
-        switch cast {
-        case .climb, .battle: return true
-        case .none, .lineup: return false
-        }
-    }
-
-    private func far(_ pen: Pen, _ draw: (Pen) -> Void) {
-        var pen = pen
-        pen.g.scaleBy(x: Self.far, y: Self.far)
-        pen.g.translateBy(x: 260, y: -100)
-        pen.tiled(-260...540, draw)
-    }
-
-    /// 앞쪽. `left`는 352짜리 그림의 왼쪽 끝이 놓일 자리(1280 기준)다.
-    private func near(_ pen: Pen, _ z: Double, _ left: Double, _ draw: (Pen, ClosedRange<Double>) -> Void) {
-        var pen = pen
-        pen.g.translateBy(x: left, y: 0)
-        pen.g.scaleBy(x: z, y: z)
-        draw(pen, -left / z...(1280 - left) / z)
-    }
-
-    private func paint(_ pen: Pen, _ k: Double, _ now: Date) {
-        let t = isStill ? 1 : now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
-        switch cast {
-        case .none:
-            far(pen) { theme.back($0, theme.menu, t, t * 0.12) }
-        case .climb(let climb):
-            let z = 2.6
-            climb.isStill = isStill
-            climb.stage = CGRect(x: 0, y: 0, width: Pen.width * z, height: 588)
-            climb.advance(now)
-            far(pen) { climb.drawFar($0, theme) }
-            near(pen, z, 385) { pen, wide in
-                climb.drawBack(pen, theme, width: Pen.width * z, wide: wide)
-                climb.drawPerson(pen, theme, width: Pen.width * z)
-            }
-        case .battle(let battle, let level):
-            let z = 2.4
-            battle.isStill = isStill
-            battle.level = level
-            battle.stage = CGRect(x: 0, y: 0, width: Pen.width * z, height: 562)
-            battle.advance(now)
-            far(pen) { theme.back($0, theme.battle, t, t * 0.1) }
-            near(pen, z, 400) { battle.draw($0, theme, width: Pen.width * z, wide: $1) }
-        case .lineup(let stage, let level):
-            far(pen) { theme.back($0, theme.battle, t, 0) }
-            let z = stage.monsters.count > 3 ? 1.45 : 1.9, floor = 560 / z
-            near(pen, z, 0) { pen, wide in
-                pen.tiled(wide) { theme.arena($0, floor + 4, t) }
-                let size = 128.0
-                pen.moved((stage.monsters.count > 3 ? 545 : 585) / z, floor - size * 0.967 + size / 2) {
-                    Figure.draw($0, theme, squat: (1 - cos(t * 2 * .pi / 2.8)) / 2, arms: 0, size: size, raised: true, level: level, time: t)
-                }
-                let count = stage.monsters.count, step = count > 3 ? 143.0 : count > 2 ? 185 : 235
-                for (i, monster) in stage.monsters.enumerated() {
-                    pen.moved((1120 - Double(count - 1 - i) * step) / z, floor) { monster.draw($0, theme.id, t + Double(i), scale: monster.isBoss ? 1.3 : 1) }
-                }
             }
         }
     }

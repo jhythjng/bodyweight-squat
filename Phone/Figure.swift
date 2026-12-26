@@ -196,14 +196,25 @@ struct Celebration: View {
     let center: CGPoint
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: isStill)) { timeline in
-            Canvas { context, size in
-                var pen = Pen(g: context)
-                let z = size.width / Pen.width
-                pen.g.scaleBy(x: z, y: z)
+        GeometryReader { area in
+            let z = area.size.width / Pen.width, box = CGSize(width: 220 * z, height: 270 * z)
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: isStill)) { timeline in
                 let t = isStill ? 9 : timeline.date.timeIntervalSince(start)
-                pen.moved(center.x / z, center.y / z) { person($0, t) }
-                if !isStill { confetti(pen, t - 0.65) }
+                // 사람은 제자리에만 그리고, 화면을 다 쓰는 꽃가루는 떨어지는 동안에만 그린다.
+                Canvas { context, _ in
+                    var pen = Pen(g: context)
+                    pen.g.scaleBy(x: z, y: z)
+                    pen.moved(110, 135) { person($0, t) }
+                }
+                .frame(width: box.width, height: box.height)
+                .position(center)
+                if t > 0.65, t < 7.65, !isStill {
+                    Canvas { context, _ in
+                        var pen = Pen(g: context)
+                        pen.g.scaleBy(x: z, y: z)
+                        confetti(pen, t - 0.65)
+                    }
+                }
             }
         }
         .allowsHitTesting(false)
@@ -221,7 +232,7 @@ struct Celebration: View {
         let wave = j > 3.2 ? 0.5 + 0.5 * sin((j - 3.2) * 5) : 0
         for i in 0..<60 where Double(i) / 60 < grown {
             let from = Double(i) * 6 - 90
-            pen.stroke(Pen.shape((70 * cos(from * .pi / 180), 70 * sin(from * .pi / 180))) {
+            pen.stroke(Path {
                 $0.addArc(center: .zero, radius: 70, startAngle: .degrees(from), endAngle: .degrees(from + 6.6), clockwise: false)
             }, 7, theme.ringColor(Double(i) / 59), butt: i > 0)
         }

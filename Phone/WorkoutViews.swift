@@ -61,6 +61,7 @@ private struct SetsLive: View {
                 }
                 Spacer()
                 ConnectionLabel()
+                SoundButton()
             }
             SetChips(flow: flow, now: now)
             if live.isLost { LostNote() }
@@ -123,6 +124,7 @@ private struct LongLive: View {
                 Text(flow.isPaused ? "일시정지됨" : flow.plan.title).text(18, .bold)
                 Spacer()
                 ConnectionLabel()
+                SoundButton()
             }
             if !flow.plan.isFree {
                 GeometryReader { area in
@@ -188,6 +190,7 @@ struct RestView: View {
                 Text("\(plan.goals.count)\(plan.isTimed ? "번" : "세트") 중 \(flow.sets.count)\(plan.isTimed ? "번" : "세트") 끝").text(15, .bold).foregroundStyle(theme.quiet)
                 Spacer()
                 ConnectionLabel()
+                SoundButton()
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)

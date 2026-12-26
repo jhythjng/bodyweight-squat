@@ -10,12 +10,14 @@ extension Game.Monster {
         var pen = outer
         pen.g.translateBy(x: 0, y: bob * scale)
         pen.g.scaleBy(x: scale * (1 + breath), y: scale * (1 - breath))
-        if hurt > 0.05 { pen.g.addFilter(.brightness(hurt * 0.55)) }
-        pen.g.drawLayer { layer in
-            let pen = Pen(g: layer)
+        func paint(_ pen: Pen) {
             body(pen, world, t, hurt)
             if isBoss { crown(pen, top) }
         }
+        // 한 장으로 묶어 그리는 것은 무거우므로 맞아서 밝아지거나 흐려질 때만 한다.
+        guard hurt > 0.05 || pen.g.opacity < 1 else { return paint(pen) }
+        if hurt > 0.05 { pen.g.addFilter(.brightness(hurt * 0.55)) }
+        pen.g.drawLayer { paint(Pen(g: $0)) }
     }
 
     private var top: Double {

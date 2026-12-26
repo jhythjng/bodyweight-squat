@@ -13,7 +13,7 @@ final class WebGame: NSObject, ObservableObject {
     var onClose: () -> Void = {}
 
     struct Menu: Decodable, Equatable {
-        var course, level, hero, theme, next, vol: Int
+        var course, level, hero, theme, next: Int
         var rep: String
         var grades, levels, people, themes: [String]
         var plan, time: String
@@ -21,7 +21,7 @@ final class WebGame: NSObject, ObservableObject {
 
     /// 리모컨에서 누른 것. 누른 것 하나만 채워 보낸다.
     struct Pick: Encodable {
-        var course, level, hero, theme, next, vol: Int?
+        var course, level, hero, theme, next: Int?
         var rep: String?
         var start: Bool?
     }
@@ -59,11 +59,12 @@ final class WebGame: NSObject, ObservableObject {
         isOver = false
         ended = nil
         let settings = WKWebViewConfiguration()
+        if tv != nil { settings.preferences.followDisplay() }
         settings.websiteDataStore = .nonPersistent()
         settings.userContentController.add(Messages(self), name: journey.program)
         if let tv {
             settings.userContentController.addUserScript(WKUserScript(
-                source: "window.TV={w:\(tv.size.width),h:\(tv.size.height),px:\(tv.size.width * tv.scale)}",
+                source: "window.TV={w:\(tv.size.width),h:\(tv.size.height),px:\(tv.size.width * tv.scale),hz:\(min(60, TV.speed))}",
                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         let web = WKWebView(frame: tv.map { CGRect(origin: .zero, size: $0.size) } ?? UIScreen.main.bounds, configuration: settings)
@@ -192,19 +193,19 @@ final class WebGame: NSObject, ObservableObject {
     // MARK: 화면에서
 
     private struct Prefs: Codable {
-        /// 둘레 소리의 크기, 0부터 100까지. 크기를 고를 수 없던 때의 기록에는 켬과 끔(wind)만 있다.
-        var vol, wind: Int?
+        /// 소리의 크기는 앱이 정하므로(Volumes) 화면에는 늘 원래 크기를 건넨다.
+        var vol: Int? = 50
         var rep = "mel"
         var theme = 0, hero = 0, course = 0, level = 1
         var zones: [Double]?
     }
 
     private struct Message: Decodable {
-        var ready, over, close, cancel, skip, stop, pause: Bool?
+        var ready, over, close, cancel, skip, stop, pause, hear: Bool?
         var start: Journey.Course?
         var prefs: Prefs?
         var more: Double?
-        var sound, data, play, say: String?
+        var sound, data, play, say, pace: String?
         var volume, wind: Double?
         var menu: Menu?
     }
@@ -217,6 +218,8 @@ final class WebGame: NSObject, ObservableObject {
             var prefs = UserDefaults.standard.data(forKey: journey.program).flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) } ?? Prefs()
             // 지난번 코스를 이미 끝냈으면 게임 탭에 적힌 다음 코스를 골라 둔다.
             if library.records.courses(journey).contains(prefs.course), let next = library.records.nextCourse(journey) { prefs.course = next }
+            prefs.vol = 50
+            prefs.rep = live.volumes.rep
             prefs.zones = HeartZones(age: library.settings.age).starts
             call("prefs", prefs)
             push()
@@ -231,12 +234,12 @@ final class WebGame: NSObject, ObservableObject {
         }
         if let key = message.sound, let text = message.data, let sound = Data(base64Encoded: text) { live.sounds.learn(key, sound) }
         if let key = message.play { live.sounds.play(key, volume: message.volume ?? 1) }
+        if let pace = message.pace { TV.note(pace) }
         if let words = message.say { live.sounds.say(words, rate: 1.15) }
         if let wind = message.wind {
-            // 운동 전에도 소리 크기를 들으며 고를 수 있게 한다.
-            if wind > 0, live.stage == .none { live.sounds.start() }
             live.sounds.blow(wind)
         }
+        if message.hear == true { live.volumes.isShown = true }
         if let isPaused = message.pause { live.setPaused(isPaused) }
         if message.more != nil { live.extendRest(15) }
         if message.skip == true { live.skipRest() }
@@ -265,6 +268,19 @@ extension WebGame: WKNavigationDelegate {
 
     /// 메모리가 모자라 화면이 꺼지면 다시 연다. 하던 개수는 앱이 알고 있다.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
+}
+
+private extension WKPreferences {
+    /// 웹 화면은 1초에 60번에 가깝게 그리려고 화면이 알려 준 속도를 나눠 쓴다. 티비가 실제보다 빠르다고 알려 주면
+    /// 한 번씩 건너뛰어 30번만 그린다. 나누지 말고 티비가 바뀔 때마다 그리게 한다. 없어진 설정이면 그대로 둔다.
+    func followDisplay() {
+        let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
+        guard WKPreferences.responds(to: list), responds(to: set),
+              let features = (WKPreferences.self as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject],
+              let near60 = features.first(where: { $0.responds(to: NSSelectorFromString("key")) && $0.value(forKey: "key") as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }) else { return }
+        typealias Set = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
+        unsafeBitCast(method(for: set), to: Set.self)(self, set, false, near60)
+    }
 }
 
 struct WebGameView: UIViewRepresentable {

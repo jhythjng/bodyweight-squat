@@ -7,6 +7,8 @@ struct Pen {
     var isTiled = false
     /// 이어 붙인 것 가운데 가운데 한 장이 아닌 것. 해와 달처럼 하나뿐인 것은 그리지 않는다.
     var isCopy = false
+    /// 멈춰 있는 것만 그린다. 티비는 화면이 커서 매번 다 그리면 버겁다. 풍경은 한 번만 그리고 움직이는 것은 `Sprite`로 따로 옮긴다.
+    var isStill = false
 
     static let width = 352.0
     static let pi = Double.pi
@@ -139,6 +141,69 @@ struct Pen {
             pen.oval(7, -1.8, 1.9, 1.9, .white)
             pen.oval(7.6, -1.8, 1, 1, Color(0x14202c))
         }
+    }
+
+    func balloon(_ x: Double, _ y: Double) {
+        oval(x, y, 18, 20, Color(0xff6b4a))
+        oval(x, y, 10, 20, Color(0xffd84d))
+        oval(x, y, 3.6, 20, Color(0xff6b4a))
+        line([(x - 9, y + 17), (x - 4, y + 29)], 1.2, .white)
+        line([(x + 9, y + 17), (x + 4, y + 29)], 1.2, .white)
+        box(x - 5, y + 28, 10, 7, Color(0x8a5a3c))
+    }
+
+    func bird(_ x: Double, _ y: Double, _ wing: Double) {
+        stroke(Pen.shape((x - 8, y - wing)) {
+            $0.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: x - 3, y: y - 3))
+            $0.addQuadCurve(to: CGPoint(x: x + 8, y: y - wing), control: CGPoint(x: x + 3, y: y - 3))
+        }, 2, .white)
+    }
+
+    func butterfly(_ x: Double, _ y: Double, _ wing: Double, _ color: Color) {
+        oval(x - wing, y - 2, wing, 6, color, turn: 0.3)
+        oval(x + wing, y - 2, wing, 6, color, turn: -0.3)
+        line([(x, y - 5), (x, y + 5)], 1.8, Color(0x33241c))
+    }
+
+    func owl(_ x: Double, _ y: Double, isAwake: Bool) {
+        oval(x, y, 11, 14, Color(0x8a6748))
+        oval(x, y + 4, 7, 8.5, Color(0xc9a67c))
+        for o in [-4.5, 4.5] {
+            oval(x + o, y - 6, 4.6, 4.6, Color(0xfff2c8))
+            if isAwake { oval(x + o, y - 6, 2.3, 2.3, Color(0x22160e)) }
+        }
+        fill(Pen.shape((x - 1.8, y - 3)) {
+            $0.addLines([CGPoint(x: x - 1.8, y: y - 3), CGPoint(x: x + 1.8, y: y - 3), CGPoint(x: x, y: y + 1)])
+        }, Color(0xffa53d))
+    }
+
+    /// 물풀. `y`에서 위로 `height`만큼 자란다.
+    func weed(_ x: Double, _ y: Double, _ height: Double, _ color: Color, _ t: Double, _ o: Double) {
+        let points = (0...9).map { k -> (Double, Double) in
+            let n = Double(k)
+            return (x + n * 1.5 * sin(t * 1.1 + n * 0.6 + o), y - height * n / 9)
+        }
+        line(points, 7, color)
+        for k in 2..<9 {
+            let left = k % 2 == 0
+            oval(points[k].0 + (left ? -7 : 7), points[k].1, 8, 3.4, color, turn: left ? 0.5 : -0.5)
+        }
+    }
+
+    /// 바닥에 난 짧은 풀.
+    func grass(_ x: Double, _ y: Double, _ height: Double, _ t: Double) {
+        stroke(Pen.shape((x, y + 8)) {
+            $0.addQuadCurve(to: CGPoint(x: x + 8 * sin(t + x), y: y - height), control: CGPoint(x: x - 10 * sin(t * 1.1 + x), y: y - height / 2))
+        }, 7, Color(0x2f9a78))
+    }
+
+    func turtle(_ f: Double) {
+        oval(-12, 9, 4, 11, Color(0x6fc48c), turn: 0.7 + f)
+        oval(12, 9, 3.4, 9, Color(0x6fc48c), turn: -0.6 - f)
+        oval(-24, -1, 6.5, 5, Color(0x7fd29a))
+        oval(0, 0, 20, 12, Color(0x3f9d6a))
+        oval(0, -2, 13, 7, Color(0x58b884))
+        oval(-26, -2.5, 1.1, 1.1, Color(0x112233))
     }
 
     func fireflies(_ count: Int, _ amount: Double, _ t: Double, _ climb: Double) {

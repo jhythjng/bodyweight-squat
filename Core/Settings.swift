@@ -22,6 +22,7 @@ struct Settings: Codable, Equatable {
     /// 이어서 할 프로그램과 프로그램마다 끝낸 단계 수.
     var program = Program.all[0].id
     var steps: [String: Int] = [:]
+    /// 소리를 켜고 끄기만 하던 때의 설정. 이제 크기는 아이폰 앱의 Volumes가 정한다.
     var speaks = true
     var chimes = true
     var staysAwake = true
