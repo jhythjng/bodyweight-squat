@@ -30,6 +30,9 @@ final class WebGame: NSObject, ObservableObject {
     private let live: LiveWorkout
     private let library: Library
     private var isLoaded = false
+    private var isSwitched = false
+    /// 지금 열린 페이지가 티비를 따라가는 방식인지.
+    private var isFollowing = false
     private var timer: Timer?
     private var watching: Set<AnyCancellable> = []
     private var ended: Date?
@@ -59,7 +62,8 @@ final class WebGame: NSObject, ObservableObject {
         isOver = false
         ended = nil
         let settings = WKWebViewConfiguration()
-        if tv != nil { settings.preferences.followDisplay() }
+        isFollowing = tv != nil && TV.isUneven
+        if isFollowing { settings.preferences.followDisplay() }
         settings.websiteDataStore = .nonPersistent()
         settings.userContentController.add(Messages(self), name: journey.program)
         if let tv {
@@ -132,11 +136,11 @@ final class WebGame: NSObject, ObservableObject {
         if live.flow.map({ $0.isResting || !$0.isActive }) == true { push() }
     }
 
-    /// 쉬는 시간이 끝나 가는데 심박이 아직 높으면 15초 더 쉰다.
+    /// 쉬는 시간이 끝나 가는데 심박이 아직 높으면 15초 더 쉰다. 거꾸로 세기 시작하는 3초 전보다 먼저 정한다.
     private func stretchRest() {
         guard let flow = live.flow, flow.isResting, !flow.isPaused, !live.isLost, let rate = live.heartRate, let start = live.restStart else { return }
         if extra.set != flow.setNumber { extra = (flow.setNumber, 0) }
-        guard extra.times < 2, flow.remaining(live.now) < 3, rate > calm(start) else { return }
+        guard extra.times < 2, flow.remaining(live.now) < 4, rate > calm(start) else { return }
         extra.times += 1
         live.extendRest(15)
     }
@@ -201,7 +205,7 @@ final class WebGame: NSObject, ObservableObject {
     }
 
     private struct Message: Decodable {
-        var ready, over, close, cancel, skip, stop, pause, hear: Bool?
+        var ready, over, close, cancel, skip, stop, pause, hear, stuck: Bool?
         var start: Journey.Course?
         var prefs: Prefs?
         var more: Double?
@@ -235,6 +239,21 @@ final class WebGame: NSObject, ObservableObject {
         if let key = message.sound, let text = message.data, let sound = Data(base64Encoded: text) { live.sounds.learn(key, sound) }
         if let key = message.play { live.sounds.play(key, volume: message.volume ?? 1) }
         if let pace = message.pace { TV.note(pace) }
+        // 1초에 30번으로 묶여 있으면 그리는 방식을 바꿔 다시 연다. 한 번만 해 보고, 나아졌을 때만 기억한다.
+        if let isStuck = message.stuck, tv != nil {
+            TV.note("web \(isStuck ? "stuck" : "smooth") \(isFollowing)")
+            if !isStuck {
+                TV.remember(isFollowing)
+            } else if isSwitched {
+                // 둘 다 묶여 있으면 방식 탓이 아니다.
+                TV.isUneven = !isFollowing
+            } else if live.stage == .none {
+                isSwitched = true
+                TV.isUneven = !isFollowing
+                close()
+                open(journey)
+            }
+        }
         if let words = message.say { live.sounds.say(words, rate: 1.15) }
         if let wind = message.wind {
             live.sounds.blow(wind)
@@ -271,8 +290,9 @@ extension WebGame: WKNavigationDelegate {
 }
 
 private extension WKPreferences {
-    /// 웹 화면은 1초에 60번에 가깝게 그리려고 화면이 알려 준 속도를 나눠 쓴다. 티비가 실제보다 빠르다고 알려 주면
-    /// 한 번씩 건너뛰어 30번만 그린다. 나누지 말고 티비가 바뀔 때마다 그리게 한다. 없어진 설정이면 그대로 둔다.
+    /// 웹 화면은 1초에 60번에 가깝게 그리려고 화면이 알려 준 속도를 나눠 쓴다. 티비가 120번 바뀐다고 알려 놓고 60번만 바뀌면
+    /// 한 번씩 건너뛰어 30번만 그린다. 그런 티비에서만 나누지 않게 한다. 60번이라고 바르게 알려 주는 티비에서
+    /// 이렇게 하면 거꾸로 30번이 된다. 없어진 설정이면 그대로 둔다.
     func followDisplay() {
         let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
         guard WKPreferences.responds(to: list), responds(to: set),

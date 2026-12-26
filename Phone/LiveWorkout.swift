@@ -17,6 +17,10 @@ final class LiveWorkout: ObservableObject {
     @Published private(set) var undo: Workout?
     @Published private(set) var watch = WatchLink.State.ready
     @Published var problem: String?
+    /// 화면에 크게 띄울 카운트다운.
+    @Published private(set) var cue: Cue?
+    private var counted: Countdown?
+    private var cueEnd = Date.distantFuture
     /// 마지막으로 시작한 운동.
     private(set) var plan: Plan?
     /// 휴식을 시작할 때의 심박.
@@ -26,6 +30,8 @@ final class LiveWorkout: ObservableObject {
     private let link = WatchLink()
     let volumes = Volumes()
     private(set) lazy var sounds = Sounds(volumes)
+    /// 몬스터 대결의 장면. 티비와 아이폰 가운데 보이는 쪽에 그린다.
+    let duel = Duel()
     private var mirror: Mirror?
     private var timer: Timer?
     private var began = Date()
@@ -51,6 +57,7 @@ final class LiveWorkout: ObservableObject {
             if case .failure(let error) = result { self?.problem = "움직임 기록을 받지 못했습니다. \(error.localizedDescription)" }
             self?.countMotions()
         }
+        duel.onBlow = { [weak self] in if let self, self.stage != .none { self.sounds.blow($0) } }
         countMotions()
         link.onState = { [weak self] in self?.watch = $0 }
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
@@ -85,6 +92,10 @@ final class LiveWorkout: ObservableObject {
         stage = .connecting
         began = Date()
         sounds.start()
+        if let game = Game.stage(plan) {
+            sounds.enter(game.world.id)
+            duel.show(game, level: library.records.level.number, isLineup: false, plan: plan.id)
+        }
         run()
         #if targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "fake") { return fake.start(plan) { [weak self] in self?.receive($0) } }
@@ -221,6 +232,7 @@ final class LiveWorkout: ObservableObject {
         guard stage == .running, let new = mirror?.flow(Date()) else { return }
         let old = flow
         if new != old { flow = new }
+        duel.set(new, level: library.records.level.number)
         if new.phase == .finished { return finish(new, after: old) }
         let last = (old?.sets.count ?? 0, old?.isActive ?? false)
         if new.sets.count > last.0 {
@@ -234,11 +246,39 @@ final class LiveWorkout: ObservableObject {
             }
         } else if new.isActive, !last.1 {
             spokenLeft = .max
-            say("시작")
+            // 시작과 카운트다운은 웹 게임에서도 여기서 낸다.
+            sounds.go()
+            sounds.say("시작")
+            show(.go, for: 0.9)
         } else if new.isActive {
             chime(new.reps, after: old?.reps ?? 0)
             speakLeft(new)
         }
+        count(new)
+    }
+
+    /// 시작하기 전과 끝나기 전에 거꾸로 센다. 화면이 꺼져 있어도 들린다.
+    private func count(_ flow: WorkoutFlow) {
+        if Date() > cueEnd { show(nil) }
+        let next = flow.countdown(now)
+        guard next != counted else { return }
+        counted = next
+        switch next {
+        case .start(let left), .end(let left):
+            sounds.tick()
+            sounds.say(Format.spoken(left), rate: 1.15)
+            show(.seconds(left), for: 1.1)
+        case .reps(let left):
+            // 게임에서 한 개마다 나는 소리를 껐으면 말하지 않는다.
+            if !isQuiet || volumes.rep != "off" { sounds.say(left == 1 ? "마지막 하나" : left == 2 ? "두 개 남았어요" : "세 개 남았어요", rate: 1.15) }
+            show(.reps(left), for: 1.3)
+        case nil: if cue != .go { show(nil) }
+        }
+    }
+
+    private func show(_ next: Cue?, for seconds: Double = .infinity) {
+        cueEnd = next == nil ? .distantFuture : Date().addingTimeInterval(seconds)
+        if cue != next { cue = next }
     }
 
     private func chime(_ reps: Int, after old: Int) {
@@ -256,6 +296,8 @@ final class LiveWorkout: ObservableObject {
     }
 
     private func finish(_ flow: WorkoutFlow, after old: WorkoutFlow?) {
+        show(nil)
+        counted = nil
         if finished == nil {
             finished = Date()
             if Game.stage(flow.plan) != nil, flow.isComplete {
@@ -264,6 +306,8 @@ final class LiveWorkout: ObservableObject {
         }
         // 워치의 전체 기록을 기다리되, 연결이 끊겼으면 폰에 있는 기록으로 끝낸다.
         let waited = Date().timeIntervalSince(finished ?? Date())
+        // 마지막 상대가 쓰러지는 것을 보고 넘어간다.
+        if Game.stage(flow.plan) != nil, flow.isComplete, waited < 2.4 { return }
         guard let workout = mirror?.result ?? (waited > 4 ? flow.workout(calories: calories) : nil) else {
             if waited > 4 { leave() }
             return
@@ -324,6 +368,8 @@ final class LiveWorkout: ObservableObject {
         delays = []
         hand(commands.filter { if case .start = $0.action { return false } else { return true } })
         sounds.stop()
+        show(nil)
+        counted = nil
         mirror = nil
         flow = nil
         result = nil

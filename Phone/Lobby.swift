@@ -183,7 +183,7 @@ private struct Poster: View {
     var body: some View {
         Button { page = game.page } label: {
             VStack(spacing: 0) {
-                GamePicture(picture: game.picture, level: level, moves: true)
+                GamePicture(picture: game.picture, level: level)
                     .frame(minHeight: px(110), maxHeight: .infinity)
                     .overlay(alignment: .topLeading) { if let tag { Tag(text: tag, isBright: false).padding(px(14)) } }
                 VStack(spacing: px(10)) {
@@ -225,7 +225,7 @@ private struct Tile: View {
     var body: some View {
         Button { page = game.page } label: {
             VStack(alignment: .leading, spacing: 0) {
-                GamePicture(picture: game.picture, level: level, moves: false)
+                GamePicture(picture: game.picture, level: level)
                     .frame(height: px(80))
                     .overlay(alignment: .topTrailing) { if isNew { Tag(text: "새 게임", isBright: true).padding(px(9)) } }
                 VStack(alignment: .leading, spacing: 0) {
@@ -264,51 +264,17 @@ private struct Tag: View {
 struct GamePicture: View {
     let picture: GameEntry.Picture
     let level: Int
-    let moves: Bool
 
     var body: some View {
         switch picture {
         case .ski: photo("SkiPoster")
         case .run: photo("RunPoster")
-        case .monster: MonsterScene(stage: Game.stages[0], level: level, moves: moves)
+        case .monster: DuelPicture(stage: Game.stages[0], level: level)
         }
     }
 
     private func photo(_ name: String) -> some View {
         Color.clear.overlay(alignment: .top) { Image(name).resizable().scaledToFill() }.clipped().accessibilityHidden(true)
-    }
-}
-
-/// 세계의 풍경 속에 선 상대. `level`이 있으면 용사도 마주 선다.
-private struct MonsterScene: View {
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    let stage: Game.Stage
-    var level: Int?
-    var moves = true
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || !moves)) { timeline in
-            Canvas(opaque: true) { context, size in
-                let t = isStill || !moves ? 1 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
-                let theme = Theme.of(stage.world.id), floor = 480.0
-                var pen = Pen(g: context)
-                // 혼자 있을 때는 칸이 좁으므로 상대가 칸을 채우게 하고, 둘이면 너비에 맞춘다.
-                let z = level == nil ? size.width / 78 : size.width / Pen.width
-                pen.g.translateBy(x: level == nil ? size.width / 2 - 262 * z : 0, y: size.height - (level == nil ? size.height * 0.16 : 30 * z))
-                pen.g.scaleBy(x: z, y: z)
-                pen.g.translateBy(x: 0, y: -floor)
-                theme.back(pen, theme.battle, t, 0)
-                theme.arena(pen, floor + 4, t)
-                pen.moved(262, floor) { stage.monsters[0].draw($0, theme.id, t) }
-                if let level {
-                    let size = 128.0
-                    pen.moved(92, floor - size * 0.967 + size / 2) {
-                        Figure.draw($0, theme, squat: (1 - cos(t * 2 * .pi / 2.8)) / 2, arms: 0, size: size, raised: true, level: level, time: t)
-                    }
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -385,6 +351,9 @@ struct StagesView: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onAppear {
             chosen = records.nextStage
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.integer(forKey: "pick") > 0 { chosen = UserDefaults.standard.integer(forKey: "pick") - 1 }
+            #endif
             tv.stage = chosen
         }
         .onChange(of: chosen) { tv.stage = chosen }
@@ -403,7 +372,7 @@ struct StagesView: View {
             ForEach(Game.worlds.indices, id: \.self) { w in
                 let isOn = w == world
                 Button { go(w) } label: {
-                    MonsterScene(stage: Game.stages[w * Game.size], moves: isOn)
+                    DuelPicture(stage: Game.stages[w * Game.size])
                         .saturation(isOn ? 1 : 0.8)
                         .overlay(Color(0x0e2148).opacity(isOn ? 0 : 0.42))
                         .overlay(alignment: .bottom) {
@@ -423,7 +392,7 @@ struct StagesView: View {
             }
         }
         .overlay(alignment: .top) {
-            LinearGradient(colors: [Color(0x0a1836, 0.9), Color(0x0a1836, 0.6), .clear], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color(0x0a1836, 0.92), Color(0x0a1836, 0.78), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: px(175)).allowsHitTesting(false)
         }
     }

@@ -20,6 +20,35 @@ final class LiveTests: XCTestCase {
         try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(value))
     }
 
+    /// 가짜 스쿼트를 `from`초부터 이어 하면서 `to`초까지 민다.
+    private func squat(_ coach: inout Coach, from: Double, to: Double, phase: Double = 0) {
+        var fake = FakeSquats()
+        for _ in 0..<Int(phase * SquatCounter.hz) { _ = fake.next() }
+        for i in Int(from * 50)..<Int(to * 50) {
+            let now = watch(Double(i) / 50), next = fake.next()
+            _ = coach.tick(now)
+            _ = coach.motion(next.acceleration, next.gravity, now)
+        }
+    }
+
+    func testFirstSquatCountsWhenAlreadyMoving() {
+        // 세기 시작하는 3초에는 이미 앉는 중이다.
+        var coach = Coach(plan: Plan(title: "", goals: [.free]), now: watch(0))
+        squat(&coach, from: 1.7, to: 12.4)
+        XCTAssertEqual(coach.flow.reps, 4)
+    }
+
+    func testSquatsDuringRestStartTheNextFight() {
+        for isGame in [true, false] {
+            let step = isGame ? Plan.Step(program: Game.program, index: 0) : nil
+            var coach = Coach(plan: Plan(title: "", goals: [.reps(3), .reps(9)], rest: 60, step: step), now: watch(0))
+            squat(&coach, from: 0, to: 20)
+            XCTAssertEqual(coach.flow.sets.count, 1)
+            XCTAssertEqual(coach.flow.isActive, isGame)
+            if isGame { XCTAssertGreaterThanOrEqual(coach.flow.reps, 3) }
+        }
+    }
+
     func testPhoneKeepsTimeByItself() {
         let (_, mirror) = started()
         XCTAssertEqual(mirror.flow(phone(2))?.remaining(mirror.watchTime(phone(2))) ?? 0, 1.1, accuracy: 0.001)

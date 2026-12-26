@@ -38,6 +38,29 @@ final class WorkoutFlowTests: XCTestCase {
         XCTAssertEqual(workout.heartRate, 130)
     }
 
+    func testCountdown() {
+        var flow = WorkoutFlow(plan: Plan(title: "", goals: [.reps(5), .time(20), .time(4)], rest: 10), now: zero)
+        XCTAssertEqual(flow.countdown(at(0)), .start(3))
+        XCTAssertEqual(flow.countdown(at(2.5)), .start(1))
+        _ = flow.tick(at(3))
+        XCTAssertNil(flow.countdown(at(4)))
+        _ = flow.rep(at(5)); XCTAssertNil(flow.countdown(at(5)))
+        _ = flow.rep(at(6)); XCTAssertEqual(flow.countdown(at(6)), .reps(3))
+        _ = flow.rep(at(7)); _ = flow.rep(at(8)); XCTAssertEqual(flow.countdown(at(8)), .reps(1))
+        flow.pause(at(8.5)); XCTAssertNil(flow.countdown(at(9)), "멈춘 동안에는 세지 않는다")
+        flow.resume(at(8.5))
+        _ = flow.rep(at(9))
+        XCTAssertNil(flow.countdown(at(15.9)))
+        XCTAssertEqual(flow.countdown(at(16.1)), .start(3))
+        _ = flow.tick(at(19))
+        XCTAssertNil(flow.countdown(at(33.9)))
+        XCTAssertEqual(flow.countdown(at(34)), .end(5))
+        XCTAssertEqual(flow.countdown(at(38.5)), .end(1))
+        _ = flow.tick(at(39)); _ = flow.tick(at(49))
+        XCTAssertNil(flow.countdown(at(49)), "시작하자마자 세지 않는다")
+        XCTAssertEqual(flow.countdown(at(50)), .end(3))
+    }
+
     func testPauseStopsCountingClockAndRest() {
         var flow = WorkoutFlow(plan: plan, now: zero)
         _ = flow.tick(at(3))

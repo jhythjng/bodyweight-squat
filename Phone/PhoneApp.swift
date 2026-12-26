@@ -76,7 +76,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var page = Page.home
     @State private var climb = Climb()
-    @State private var battle = Battle()
+    /// 대결 장면이 놓일 자리.
+    @State private var duelStage = CGRect.zero
     @State private var celebration = CGPoint.zero
     @State private var isAsking = false
     /// 웹 게임을 열기 전 화면.
@@ -88,8 +89,8 @@ struct RootView: View {
                 theme.base.ignoresSafeArea()
             } else if isWeb {
                 WebGameView(game: web).ignoresSafeArea()
-            } else if isBattle {
-                BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
+            } else if isDuel {
+                PhoneDuel(duel: live.duel, stage: duelStage, veil: isBattle ? live.flow?.isPaused == true ? 0.4 : 0 : 0.4).ignoresSafeArea()
             } else if live.stage == .none, page.tab == .game {
                 LinearGradient(stops: [.init(color: Color(0x1b4a93), location: 0), .init(color: theme.base, location: 0.38)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             } else {
@@ -111,6 +112,7 @@ struct RootView: View {
             if live.stage == .done, !isWeb, celebration != .zero {
                 Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
             }
+            if !tv.isOn { CueView(isTV: false) }
             if live.undo != nil { undoBar }
             if isAsking, live.stage == .running, !isWeb || tv.isOn { EndSheet(isShown: $isAsking) }
         }
@@ -118,7 +120,7 @@ struct RootView: View {
         .background(theme.base.ignoresSafeArea())
         .onPreferenceChange(StageKey.self) {
             climb.stage = $0
-            battle.stage = $0
+            if isBattle, $0 != .zero { duelStage = $0 }
         }
         .onPreferenceChange(CelebrationKey.self) { celebration = $0 }
         .onChange(of: scenePhase) { if scenePhase == .active { library.refresh() } }
@@ -127,7 +129,8 @@ struct RootView: View {
             isAsking = false
             if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program || Journey.of(live.plan) != nil ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
-        .onChange(of: tv.isOn) {
+        .onChange(of: tv.isOn, initial: true) {
+            live.sounds.follow(tv: tv.isOn)
             stayAwake()
             isAsking = false
         }
@@ -173,6 +176,12 @@ struct RootView: View {
         return flow.isActive || flow.isResting
     }
 
+    /// 대결은 준비할 때부터 같은 장면을 깔아 둔다.
+    private var isDuel: Bool {
+        guard Game.stage(live.plan) != nil else { return false }
+        return live.stage == .connecting || live.stage == .running
+    }
+
     private var backdrop: Backdrop.Kind {
         switch live.stage {
         case .none: return .menu
@@ -193,11 +202,11 @@ struct RootView: View {
                 switch flow.phase {
                 case .active where tv.isOn, .resting where tv.isOn: RemoteView(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .active where isBattle, .resting where isBattle:
-                    GameLive(battle: battle, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    GameLive(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .ready: ReadyView()
                 case .active: LiveView(climb: climb, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .resting: RestView(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
-                case .finished: ProgressView().tint(.white)
+                case .finished: if isDuel { Color.clear } else { ProgressView().tint(.white) }
                 }
             }
         case .done where isWeb: LastScene()

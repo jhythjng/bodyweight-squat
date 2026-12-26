@@ -793,3 +793,67 @@ struct Controls: View {
         }
     }
 }
+
+/// 화면 한가운데에 띄우는 카운트다운.
+enum Cue: Hashable { case seconds(Int), reps(Int), go }
+
+struct CueView: View {
+    @EnvironmentObject private var live: LiveWorkout
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    let isTV: Bool
+    private var unit: CGFloat { isTV ? u(1.2) : px(0.7) }
+    private var isBattle: Bool { Game.stage(live.plan) != nil }
+
+    /// 개수와 남은 시간을 가리지 않는 빈자리.
+    private var place: CGSize {
+        let isResting = live.flow?.isResting == true, isWeb = Journey.of(live.plan) != nil
+        if isTV {
+            if isWeb { return CGSize(width: u(230), height: u(200)) }
+            return isBattle && !isResting ? CGSize(width: u(-385), height: u(85)) : CGSize(width: u(-70), height: u(-100))
+        }
+        if isWeb { return CGSize(width: 0, height: px(isResting ? -60 : 165)) }
+        if isResting { return CGSize(width: 0, height: px(-28)) }
+        return isBattle ? CGSize(width: px(-16), height: px(-46)) : CGSize(width: 0, height: px(62))
+    }
+
+    /// 처음 시작할 때는 준비 화면이 이미 크게 센다.
+    private var cue: Cue? {
+        guard live.stage == .running, let flow = live.flow, !flow.isPaused else { return nil }
+        if case .ready = flow.phase { return nil }
+        return live.cue
+    }
+
+    var body: some View {
+        ZStack {
+            if let cue {
+                sign(cue)
+                    .id(cue)
+                    .transition(isStill ? .opacity : .asymmetric(insertion: .scale(scale: 1.35).combined(with: .opacity), removal: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.26, dampingFraction: 0.68), value: cue)
+        .offset(place)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func sign(_ cue: Cue) -> some View {
+        switch cue {
+        case .seconds(let left):
+            Text("\(left)").font(.system(size: 150 * unit, weight: .bold)).monospacedDigit()
+                .frame(width: 216 * unit, height: 216 * unit)
+                .background(Color(0x0a1530).opacity(0.88), in: Circle())
+                .overlay(Circle().strokeBorder(theme.accent, lineWidth: 9 * unit))
+        case .reps(let left): pill(left == 1 ? "마지막 하나!" : "\(left)개 남았어요")
+        case .go: pill("시작!")
+        }
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text).font(.system(size: (isBattle && !isTV ? 29 : 38) * unit, weight: .heavy)).foregroundStyle(theme.onAccent)
+            .padding(.horizontal, 30 * unit).padding(.vertical, 15 * unit)
+            .background(theme.accent, in: Capsule())
+    }
+}

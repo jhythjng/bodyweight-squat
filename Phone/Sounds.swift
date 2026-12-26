@@ -15,13 +15,19 @@ final class Sounds {
     /// 처음 불러올 때 오래 걸릴 수 있어 뒤에서 불러온다. 그동안은 말하지 않는다.
     private var voice: AVSpeechSynthesisVoice?
     // 첫 소리가 늦지 않게 미리 만들어 둔다.
-    private var coin, power, win: AVAudioPCMBuffer?
+    private var coin, power, win, beep, horn: AVAudioPCMBuffer?
     private func makeCoin() -> AVAudioPCMBuffer? { make([(784, 0, 0.13, 0.26), (1174.7, 0.08, 0.6, 0.26)]) }
     private func makePower() -> AVAudioPCMBuffer? { make([60, 64, 67, 69, 72, 62, 66, 69, 71, 74, 64, 68, 71, 73, 76, 80, 83, 88].enumerated().map {
         (440 * pow(2, (Double($1) - 62) / 12), Double($0) * 0.043, $0 == 17 ? 0.42 : 0.11, 0.2)
     }) }
     private func makeWin() -> AVAudioPCMBuffer? { make([(523.3, 0, 0.16, 0.2), (659.3, 0.12, 0.16, 0.2), (784, 0.24, 0.16, 0.2), (1046.5, 0.36, 0.7, 0.24), (784, 0.36, 0.7, 0.12)]) }
     private var isOn = false
+    /// 티비에 이어져 있는 동안. 소리 길이 아이폰으로 돌아가지 않게 붙잡아 둔다.
+    private var isOnTV = false
+    /// 티비로 가지 않아 다른 앱과 섞지 않고 내 보는 중.
+    private var isAlone = false
+    /// 들리지 않을 만큼 작은 소리. 짧은 소리만 띄엄띄엄 내면 티비로 옮겨 가지 못하고 아이폰에서 나므로 쉬지 않고 낸다.
+    private let thread = AVAudioPlayerNode()
     /// 웹 게임이 만들어 건네준 소리.
     private var learned: [String: AVAudioPCMBuffer] = [:]
     /// 겹쳐 나도록 돌아가며 쓴다. 재생기의 크기는 조금씩 바뀌므로, 크기가 다른 두 종류가 한 재생기를 나눠 쓰면 첫머리가 샌다.
@@ -41,7 +47,9 @@ final class Sounds {
         coin = makeCoin()
         power = makePower()
         win = makeWin()
-        for node in [wind] + melodies + effects {
+        beep = make([(880, 0, 0.18, 0.24)])
+        horn = make([(1318.5, 0, 0.55, 0.28), (1760, 0, 0.55, 0.12)])
+        for node in [wind, thread] + melodies + effects {
             engine.attach(node)
             engine.connect(node, to: engine.mainMixerNode, format: format)
         }
@@ -52,29 +60,95 @@ final class Sounds {
             let voice = AVSpeechSynthesisVoice(language: "ko-KR")
             DispatchQueue.main.async { self?.voice = voice }
         }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.checkRoute() }
         for name in [Notification.Name.AVAudioEngineConfigurationChange, AVAudioSession.interruptionNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self, self.isOn else { return }
                 // 티비나 이어폰으로 소리 나는 곳이 바뀌면 엔진이 멈추고 이어지던 소리도 사라진다.
                 if !self.engine.isRunning { self.engine.connect(self.engine.mainMixerNode, to: self.engine.outputNode, format: nil) }
-                self.start()
+                self.start(isBusy: self.isBusy)
             }
         }
     }
 
     /// 운동하는 동안 켜 둔다. 화면이 꺼져도 소리가 난다.
     func start() {
+        if !isBusy { tries = 0 }
+        start(isBusy: true)
+    }
+
+    /// 운동이나 게임이 소리를 쓰는 중.
+    private var isBusy = false
+
+    private func start(isBusy: Bool) {
+        self.isBusy = isBusy
         isOn = true
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, options: .mixWithOthers)
+        try? session.setCategory(.playback, options: isOnTV && isAlone ? [] : .mixWithOthers)
         // 소리 내기를 부른 뒤 스피커까지 가는 시간을 줄인다.
-        try? session.setPreferredIOBufferDuration(0.005)
+        try? session.setPreferredIOBufferDuration(isOnTV ? 0.02 : 0.005)
         try? session.setActive(true)
         guard !engine.isRunning else { return }
         try? engine.start()
         guard engine.isRunning else { return }
         wind.stop()
+        thread.stop()
+        if let murmur {
+            thread.scheduleBuffer(murmur, at: nil, options: .loops)
+            thread.play()
+        }
         mix()
+    }
+
+    private lazy var murmur: AVAudioPCMBuffer? = {
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100), let out = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = 44_100
+        for i in 0..<44_100 { out[i] = Float.random(in: -1...1) * 0.00012 }
+        return buffer
+    }()
+
+    // MARK: 티비
+
+    /// 티비를 이으면 운동을 시작하기 전부터 소리 길을 열어 두고, 끊을 때까지 닫지 않는다.
+    func follow(tv isOnTV: Bool) {
+        guard self.isOnTV != isOnTV else { return }
+        self.isOnTV = isOnTV
+        isAlone = false
+        tries = 0
+        // 말소리도 효과음과 같은 길로 낸다.
+        synthesizer.usesApplicationAudioSession = isOnTV
+        if isOnTV {
+            reopen()
+            for wait in [1.5, 4, 8] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.checkRoute() } }
+        } else if isBusy {
+            reopen()
+        } else {
+            close()
+        }
+    }
+
+    /// 지금 소리가 나는 곳. 티비에 이었는데도 아이폰 스피커면 길을 새로 연다.
+    private func checkRoute() {
+        guard isOnTV else { return }
+        let ports = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType)
+        let line = "sound \(ports.map(\.rawValue).joined(separator: "+"))\(isAlone ? " alone" : "")"
+        if line != noted { noted = line; TV.note(line) }
+        guard ports.isEmpty || ports.contains(.builtInSpeaker) || ports.contains(.builtInReceiver), Date().timeIntervalSince(retried) > 3, tries < 4 else { return }
+        retried = Date()
+        tries += 1
+        // 다른 앱과 섞이는 소리는 아이폰에 남기도 한다. 두 번째부터는 혼자 내겠다고 한다.
+        isAlone = tries > 1
+        reopen()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in self?.checkRoute() }
+    }
+
+    private var noted = "", retried = Date.distantPast, tries = 0
+
+    private func reopen() {
+        engine.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
+        start(isBusy: isBusy)
     }
 
     /// 고른 크기를 지금 나는 소리에 맞춘다.
@@ -124,20 +198,112 @@ final class Sounds {
 
     func stop() {
         guard isOn else { return }
-        isOn = false
+        isBusy = false
+        place = nil
         breeze = 0
         sample = 0
         mix()
+        if !isOnTV { close() }
+    }
+
+    private func close() {
+        isOn = false
         // 마지막 소리가 끝난 뒤에 끈다.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, !self.isOn else { return }
-            for node in [self.wind] + self.melodies + self.effects { node.stop() }
+            for node in [self.wind, self.thread] + self.melodies + self.effects { node.stop() }
             self.engine.stop()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
+    /// 거꾸로 셀 때 1초마다 나는 짧은 소리와, 시작할 때 나는 높은 소리.
+    func tick() { play(beep, .effect) }
+    func go() { play(horn, .effect) }
+
     func rep(_ number: Int) { play(number % 10 == 0 ? power : coin, .melody) }
+
+    // MARK: 대결
+
+    /// 대결에서 칼이 상대에게 닿는 순간. 크기 1은 보통, 2는 필살기다.
+    enum Blow: CaseIterable { case hit, special, fall, arrive }
+    private var blows: [Blow: AVAudioPCMBuffer] = [:]
+    func blow(_ kind: Blow) { play(blows[kind], .effect, kind == .arrive ? 0.7 : 1) }
+
+    /// 대결하는 세계의 둘레 소리를 깐다. 만드는 데 걸리는 시간이 있어 뒤에서 만든다.
+    func enter(_ world: String?) {
+        guard world != place else { return }
+        place = world
+        guard let world else { return blow(0) }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let sound = Self.surroundings(world, self.format), made = self.blows.isEmpty ? Blow.allCases.map { ($0, Self.make($0, self.format)) } : []
+            DispatchQueue.main.async {
+                for (kind, buffer) in made { self.blows[kind] = buffer }
+                guard self.place == world, let sound else { return }
+                self.wind.stop()
+                self.learned["wind"] = self.looped(sound)
+                self.blow(0.45)
+            }
+        }
+    }
+
+    private var place: String?
+
+    private static func buffer(_ seconds: Double, _ format: AVAudioFormat, _ wave: (Double, Double) -> Double) -> AVAudioPCMBuffer? {
+        let rate = format.sampleRate, count = Int(seconds * rate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)), let out = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = AVAudioFrameCount(count)
+        for i in 0..<count { out[i] = Float(tanh(wave(Double(i) / rate, Double.random(in: -1...1)))) }
+        return buffer
+    }
+
+    private static func make(_ kind: Blow, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        var low = 0.0, band = 0.0, phase = 0.0
+        let step = 2 * Double.pi / format.sampleRate
+        /// 낮은 북소리에 칼바람과 부딪히는 소리를 얹는다.
+        func thump(_ t: Double, _ noise: Double, from: Double, to: Double, length: Double, crack: Double) -> Double {
+            phase += step * (to + (from - to) * exp(-t * 26))
+            low += (noise - low) * 0.35
+            band += (low - band) * 0.12
+            return sin(phase) * exp(-t / length) * 0.9 + (low - band) * exp(-t * 34) * crack
+        }
+        switch kind {
+        case .hit: return buffer(0.4, format) { thump($0, $1, from: 210, to: 62, length: 0.07, crack: 1.5) }
+        case .special: return buffer(1.1, format) { t, n in
+            thump(t, n, from: 320, to: 44, length: 0.22, crack: 2.2) + 0.12 * sin(2 * .pi * (880 + 900 * t) * t) * exp(-t * 5)
+        }
+        case .fall: return buffer(0.9, format) { t, n in
+            thump(t, n, from: 150, to: 50, length: 0.12, crack: 1) + 0.16 * sin(2 * .pi * (620 - 330 * t) * t) * exp(-t * 4) * (0.6 + 0.4 * sin(t * 60))
+        }
+        case .arrive: return buffer(0.6, format) { t, n in
+            low += (n - low) * 0.06
+            return low * 1.6 * sin(.pi * t / 0.6) + 0.5 * sin(2 * .pi * 58 * t) * exp(-abs(t - 0.38) * 18)
+        }
+        }
+    }
+
+    private static func surroundings(_ world: String, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        var a = 0.0, b = 0.0
+        return buffer(10, format) { t, n in
+            func soft(_ k: Double) -> Double { a += (n - a) * k; b += (a - b) * k; return b }
+            /// 정해진 때에 짧게 나는 소리.
+            func ping(_ times: [Double], _ length: Double, _ tone: (Double) -> Double) -> Double {
+                times.reduce(0) { let u = t - $1; return u > 0 && u < length ? $0 + tone(u) * sin(.pi * u / length) : $0 }
+            }
+            switch world {
+            case "wood":
+                return soft(0.05) * (1.4 + 0.7 * sin(t * 0.63)) + ping([1.1, 1.32, 4.6, 4.8, 5.0, 8.2], 0.13) { 0.09 * sin(2 * .pi * (3100 + 900 * sin($0 * 48)) * $0) }
+            case "water":
+                return soft(0.022) * (4 + 2 * sin(t * 0.63 * 2)) + ping([0.8, 0.95, 3.4, 6.1, 6.2, 6.34, 8.8], 0.09) { 0.12 * sin(2 * .pi * (420 + 5200 * $0) * $0) }
+            case "sky": return soft(0.035) * (2.6 + 1.6 * sin(t * 0.63) + 0.5 * sin(t * 1.9))
+            case "city":
+                return soft(0.02) * 2 + 0.05 * sin(2 * .pi * 55 * t) + 0.03 * sin(2 * .pi * 82.5 * t) * (1 + sin(t * 1.26)) + ping([2.2, 6.6], 1.8) { 0.05 * sin(2 * .pi * (150 + 40 * $0) * $0) }
+            default:
+                return soft(0.012) * (9 + 4 * sin(t * 1.26)) + (n > 0.9994 ? 0.5 : 0)
+            }
+        }
+    }
 
     // MARK: 웹 게임
 

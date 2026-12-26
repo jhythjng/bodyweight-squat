@@ -57,7 +57,7 @@ struct TVHome: View {
 
     private func card(_ game: GameEntry, _ level: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            GamePicture(picture: game.picture, level: level, moves: true).frame(height: u(196))
+            GamePicture(picture: game.picture, level: level).frame(height: u(196))
             VStack(alignment: .leading, spacing: u(4)) {
                 Text(game.name).big(28, .bold)
                 Text(game.next.map { "다음은 \($0)" } ?? "모두 끝냈어요").big(21, .medium).foregroundStyle(theme.quiet).monospacedDigit()
@@ -80,12 +80,15 @@ struct TVHome: View {
 /// 몬스터 대결의 스테이지를 고르는 동안. 아이폰에서 고른 것을 따라간다.
 struct TVStages: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var live: LiveWorkout
     let stage: Game.Stage
 
     var body: some View {
         let theme = Theme.of(stage.world.id), records = library.records, world = stage.id / Game.size
         ZStack(alignment: .leading) {
-            TVScene(theme: theme, cast: .lineup(stage, level: records.level.number))
+            Color.clear
+                .onAppear { live.duel.show(stage, level: records.level.number, isLineup: true) }
+                .onChange(of: stage.id) { live.duel.show(stage, level: records.level.number, isLineup: true) }
             VStack(alignment: .leading, spacing: 0) {
                 Text("어디로 떠날까요?").big(28, .bold)
                 HStack(alignment: .firstTextBaseline, spacing: u(16)) {
@@ -144,7 +147,7 @@ struct TVReady: View {
 
     var body: some View {
         ZStack {
-            TVScene(theme: theme, cast: .none, veil: 0.5)
+            if Game.stage(live.plan) == nil { TVScene(theme: theme, cast: .none, veil: 0.5) }
             if let flow = live.flow {
                 TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                     let left = Int(flow.remaining(live.now).rounded(.up))
@@ -392,22 +395,33 @@ struct TVRest: View {
     }
 }
 
-/// 몬스터 대결과 그 사이 휴식. 같은 장면 위에서 이어진다.
+/// 몬스터 대결의 장면. 고를 때부터 끝날 때까지 하나를 계속 써서 화면이 바뀔 때 깜박이지 않는다.
+/// 입체 장면에 티비의 글자가 읽히게 왼쪽을 어둡게 덮는다.
+struct TVDuel: View {
+    let theme: Theme
+    let duel: Duel
+    var veil = 0.0
+    var isLineup = false
+
+    var body: some View {
+        DuelView(duel: duel, place: .init(center: u(isLineup ? 762 : 800), ground: u(isLineup ? 590 : 566), meter: u(isLineup ? 130 : 150)), isTV: true)
+            .overlay {
+                LinearGradient(stops: [.init(color: theme.base.opacity(0.8), location: 0), .init(color: theme.base.opacity(0.6), location: 0.2), .init(color: theme.base.opacity(0), location: 0.4)],
+                               startPoint: .leading, endPoint: .trailing)
+                if veil > 0 { theme.base.opacity(veil) }
+            }
+    }
+}
+
+/// 몬스터 대결과 그 사이 휴식의 글자.
 struct TVBattle: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
-    @State private var battle = Battle()
 
     var body: some View {
-        ZStack {
-            TVScene(theme: theme, cast: .battle(battle, level: library.records.level.number), isPaused: live.flow?.isPaused == true)
-            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-                if let flow = live.flow, let stage = Game.stage(flow.plan) {
-                    let _ = battle.set(flow)
-                    content(flow, stage, live.now)
-                }
-            }
+        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+            if let flow = live.flow, let stage = Game.stage(flow.plan) { content(flow, stage, live.now) }
         }
     }
 
@@ -421,6 +435,13 @@ struct TVBattle: View {
                     Text("방금 \(flow.sets.last?.reps ?? 0)개 했어요").big(28).monospacedDigit()
                 } else {
                     Count(title: stage.name, value: "\(flow.reps)", note: left == 1 ? "마지막 한 방!" : "\(left)개 남았어요", pop: flow.reps)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if !isRest, live.duel.combo > 1 {
+                    Text("콤보 \(live.duel.combo)").big(30, .heavy).monospacedDigit().foregroundStyle(theme.accent)
+                        .padding(.horizontal, u(20)).padding(.vertical, u(7)).background(.black.opacity(0.5), in: Capsule())
+                        .padding(.trailing, u(80))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -450,10 +471,12 @@ struct TVDone: View {
 
     var body: some View {
         GeometryReader { area in
-            LinearGradient(colors: [theme.control, theme.base], startPoint: .topTrailing, endPoint: .bottomLeading)
+            let isGame = Game.stage(live.plan) != nil
+            // 대결은 싸우던 장면 위에 그대로 얹는다.
+            if !isGame { LinearGradient(colors: [theme.control, theme.base], startPoint: .topTrailing, endPoint: .bottomLeading) }
             if let workout = live.result {
-                let isGame = Game.stage(workout.plan) != nil, records = library.records(with: workout)
-                Celebration(theme: theme, level: isGame ? library.records.level.number : 1, center: CGPoint(x: area.size.width * 0.75, y: area.size.height * 0.5))
+                let records = library.records(with: workout)
+                if !isGame { Celebration(theme: theme, level: 1, center: CGPoint(x: area.size.width * 0.75, y: area.size.height * 0.5)) }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title(workout)).big(58, .bold).lineLimit(1).minimumScaleFactor(0.6)
                     Text(detail(workout)).big(28, .medium).foregroundStyle(theme.quiet).padding(.top, u(6))
@@ -472,7 +495,7 @@ struct TVDone: View {
                     Text("아이폰에서 저장을 눌러 주세요").big(26, .bold).padding(.top, u(18))
                 }
                 .monospacedDigit()
-                .frame(width: u(620), alignment: .leading)
+                .frame(width: u(isGame ? 440 : 620), alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
                 .safe()
             }

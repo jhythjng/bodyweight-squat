@@ -138,13 +138,15 @@ private struct Probe: UIViewRepresentable {
         /// 10초마다 티비의 크기와 1초에 바뀐 횟수를 최근 것만 남긴다. 끊긴다고 할 때 꺼내 본다.
         @objc private func tick(_ link: CADisplayLink) {
             let now = CACurrentMediaTime()
+            if last == 0, let screen = window?.windowScene?.screen { TV.meet(screen, link.duration) }
             if last > 0, now - last > 0.034 { late += 1 }
             last = now
             count += 1
             if since == 0 { since = now; count = 0; late = 0 }
             guard now - since > 10, let screen = window?.windowScene?.screen else { return }
             let size = screen.currentMode?.size ?? .zero
-            TV.note("\(Int(size.width))x\(Int(size.height)) \(screen.scale) \(Int((Double(count) / (now - since)).rounded()))/\(screen.maximumFramesPerSecond) late \(late)")
+            let power = ProcessInfo.processInfo
+            TV.note("\(Int(size.width))x\(Int(size.height)) \(screen.scale) \(Int((Double(count) / (now - since)).rounded()))/\(screen.maximumFramesPerSecond) late \(late) heat \(power.thermalState.rawValue)\(power.isLowPowerModeEnabled ? " low" : "")")
             since = now; count = 0; late = 0
         }
     }
@@ -162,6 +164,22 @@ private struct Probe: UIViewRepresentable {
 extension TV {
     /// 티비가 1초에 바뀌는 횟수.
     fileprivate(set) static var speed = 60
+    /// 1초에 60번 바뀌면서 120번이라고 알려 주는 티비인지.
+    static var isUneven = false
+    private static var name = ""
+
+    /// 전에 이은 티비면 그때 매끄러웠던 방식을 쓰고, 처음이면 알려 준 값으로 짐작한다.
+    fileprivate static func meet(_ screen: UIScreen, _ duration: Double) {
+        let size = screen.currentMode?.size ?? .zero
+        name = "tvUneven \(Int(size.width))x\(Int(size.height)) \(screen.maximumFramesPerSecond) \(Int((duration * 1000).rounded()))"
+        isUneven = UserDefaults.standard.object(forKey: name) as? Bool ?? (duration > 0 && duration < 0.011 && screen.maximumFramesPerSecond <= 60)
+        note("meet \(name) \(isUneven)")
+    }
+
+    static func remember(_ isFollowing: Bool) {
+        isUneven = isFollowing
+        if !name.isEmpty { UserDefaults.standard.set(isFollowing, forKey: name) }
+    }
 
     static func note(_ line: String) {
         let old = UserDefaults.standard.stringArray(forKey: "tvPace") ?? []
@@ -182,10 +200,28 @@ private struct TVScreen: View {
             if web.web != nil {
                 WebGameView(game: web)
             } else {
+                if let stage = duelling {
+                    TVDuel(theme: Theme.of(stage.world.id), duel: live.duel, veil: isReady ? 0.45 : live.stage == .done ? 0.2 : live.flow?.isPaused == true ? 0.35 : 0, isLineup: live.stage == .none)
+                }
                 screen
                 if live.stage == .running, let flow = live.flow, flow.isActive || flow.isResting { notes(flow) }
             }
+            CueView(isTV: true)
         }
+    }
+
+    /// 몬스터 대결을 고르거나 하는 동안의 스테이지.
+    private var duelling: Game.Stage? {
+        switch live.stage {
+        case .none: return tv.stage.map { Game.stages[$0] }
+        case .connecting, .running, .done: return Game.stage(live.plan)
+        }
+    }
+
+    private var isReady: Bool {
+        guard live.stage == .running, let flow = live.flow else { return live.stage == .connecting }
+        if case .ready = flow.phase { return true }
+        return false
     }
 
     @ViewBuilder private var screen: some View {
@@ -197,7 +233,7 @@ private struct TVScreen: View {
                 switch flow.phase {
                 case .ready: TVReady()
                 case .active, .resting: if Game.stage(flow.plan) != nil { TVBattle() } else if flow.isResting { TVRest() } else { TVLive() }
-                case .finished: ProgressView().controlSize(.extraLarge).tint(.white)
+                case .finished: if duelling == nil { ProgressView().controlSize(.extraLarge).tint(.white) }
                 }
             }
         case .done: TVDone()

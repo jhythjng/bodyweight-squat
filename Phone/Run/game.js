@@ -452,7 +452,7 @@ function step(dt){S.t+=dt;if(S.paused)return;S.titleT-=dt;if(S.titleT<=0)$('titl
   if(S.jump){const j=S.jump;j.t+=dt*(1+S.queue*.7);const p=min(1,j.t/j.dur);S.v=(j.to-j.from)/j.dur;S.d=lerp(j.from,j.to,p);S.g=lerp(j.g0,j.g1,p);S.h=4*j.top*p*(1-p);S.charge=0;if(p>=1){S.v=C.bounce?0:min(8,2+C.gap*.45);land()}}
   else{const g=takeoff()-S.d,w=min(8.6,g*1.7+.16);S.v+=(w-S.v)*min(1,dt*5);S.d+=min(max(0,g-.02),S.v*dt);S.charge+=(ease(1-S.v/3.4)-S.charge)*min(1,dt*7)}}
  else if(S.mode==='arrive'){const g=stationD(S.set)-S.d;S.v+=(min(8,g*1.4+.6)-S.v)*min(1,dt*4);S.d+=S.v*dt;S.charge=0;if(S.d>=stationD(S.set)-.15)startRest()}
- else if(S.mode==='rest'){S.rest-=dt;S.restT+=dt;S.v=0;S.hr+=(max(104,S.hr0-46)-S.hr)*dt/26;const s=Math.ceil(S.rest);if(s!==S.lastSec&&s<=3&&s>0)snd.tick();S.lastSec=s;if(!APP&&S.rest<=0){if(S.hr>S.goal&&S.extra<2)more(true);else endRest()}}
+ else if(S.mode==='rest'){S.rest-=dt;S.restT+=dt;S.v=0;S.hr+=(max(104,S.hr0-46)-S.hr)*dt/26;const s=Math.ceil(S.rest);if(!APP&&s!==S.lastSec&&s<=3&&s>0)snd.tick();S.lastSec=s;if(!APP&&S.rest<=0){if(S.hr>S.goal&&S.extra<2)more(true);else endRest()}}
  else if(S.mode==='finish'){S.v+=(6.5-S.v)*dt*1.6;S.d+=S.v*dt;const f=finishD();if(C.R){lightUp(dt,f);S.charge=0;return tail(dt)}if(!S.cut&&S.d>=f-.2){S.cut=.001;title(C.end,2.8);snd.cheer(4,.18);const q=pos(f+2);party(160,q.x,base(f)+2.5,q.z)}if(S.cut)S.cut+=dt;if(S.d>f+13)podiumTime()}
  else if(S.mode==='party'){S.end+=dt;S.v=0;S.hr+=(112-S.hr)*dt/20;if(random()<dt*4){const q=pos(S.d);party(24,q.x,S.g+4.5,q.z)};if(APP){if(S.end>4&&!S.told){S.told=1;post({over:true})}}else if(S.end>2.6&&$('end').hidden)result()}
  tail(dt)}
@@ -592,12 +592,12 @@ if(APP){
   if(k==='bird')for(const t of[1.1,3.6,6.2]){const p=2300+random()*900;for(let i=0;i<3;i++)note(p,t+i*.11,.09,.012*LOUD,'sine',p*1.25)}if(k==='kids')for(const t of[.8,2.3,4.4,6.6]){const p=560+random()*300;note(p,t,.22,.008*LOUD,'triangle',p*1.4)}};
  const bakes=async()=>{const now=C;made.delete('wind');await bake('wind','wind',8.3,o=>around(o,now.amb));for(let i=1;i<=10&&C===now;i++)await bake(name('rep'+i),name('rep'+i),.75,()=>raw.rep(i));for(const k in LONG)if(C===now)await bake(name(k),name(k),LONG[k],()=>raw[k](...(k==='cheer'?[4,.16]:[])))};
  for(const k in LONG)snd[k]=(l,v)=>post({play:name(k),volume:v?min(1,v/.16):1});snd.step=()=>{};
- snd.rep=(n,left=99)=>{if(opt.rep==='off')return;const told=opt.rep!=='mel';if(told)speak(opt.rep==='num'?NUM(n):left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);post({play:name('rep'+((max(1,n)-1)%10+1)),volume:told?.4:1})};
+ snd.rep=(n,left=99)=>{if(opt.rep==='off')return;const told=opt.rep!=='mel';/* 남은 세 개는 앱이 센다 */if(told&&!(left>0&&left<4))speak(opt.rep==='num'?NUM(n):left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);post({play:name('rep'+((max(1,n)-1)%10+1)),volume:told?.4:1})};
  let around0=-1;const showIt=show;show=function(c,l){showIt(c,l);const i=COURSES.indexOf(C);if(i===around0)return;around0=i;clearTimeout(bakes.t);bakes.t=setTimeout(bakes,350)};RACE=0;
 }
 fit();if(TV)fx.part=sharp/TVDOT;theme(0);home();recall();$('load').hidden=true;let was=0;
 // 선명도를 한 단계씩 고른다(tune.js). 티비는 화면 크기를 바꾸지 않고 장면만 작게 그린다
-const tune=makeTune(R,DOTS,v=>{sharp=v;if(TV)fx.part=v/TVDOT;else fit()},()=>draw(1e-6),TV?TV.hz||60:60,TV&&((v,n)=>post({pace:`run ${v} ${n}`})));
+const tune=makeTune(R,DOTS,v=>{sharp=v;if(TV)fx.part=v/TVDOT;else fit()},()=>draw(1e-6),TV?TV.hz||60:60,TV&&((v,n)=>post(v?{pace:`run ${v} ${n}`}:{stuck:n===30})));
 function trial(){tune.pick()}
 
 function loop(ms){const dt=min(.05,(ms-was)/1000||.016);was=ms;tune.frame(ms,S.mode!=='pick'&&!S.paused);if(stale)fit();if(S.mode!=='pick'){for(let l=dt;l>1e-4;l-=1/60)step(min(l,1/60));if(APP&&live.hr)S.hr=live.hr;draw(dt);board(dt);ui()}if(APP)air(ms);else ambience(dt);requestAnimationFrame(loop)}requestAnimationFrame(loop);

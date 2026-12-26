@@ -34,17 +34,37 @@ struct LevelBar: View {
     }
 }
 
+/// 아이폰의 대결 장면. 위의 숫자와 아래의 심박 사이에서 싸운다.
+struct PhoneDuel: View {
+    @Environment(\.theme) private var theme
+    let duel: Duel
+    let stage: CGRect
+    let veil: Double
+
+    var body: some View {
+        GeometryReader { area in
+            let whole = area.size, box = stage == .zero ? CGRect(x: 0, y: whole.height * 0.4, width: whole.width, height: whole.height * 0.25) : stage
+            DuelView(duel: duel, place: .init(center: whole.width / 2 - 6, ground: box.maxY - 14, meter: min(whole.width / 4.7, max(120, box.height + 30) / 2.3)))
+        }
+        .overlay {
+            // 풍경이 밝아도 글자가 읽히게 위와 아래를 어둡게 한다.
+            LinearGradient(stops: [.init(color: theme.base.opacity(0.78), location: 0), .init(color: theme.base.opacity(0.55), location: 0.36), .init(color: theme.base.opacity(0), location: 0.5),
+                                   .init(color: theme.base.opacity(0), location: 0.62), .init(color: theme.base.opacity(0.6), location: 0.76)], startPoint: .top, endPoint: .bottom)
+            if veil > 0 { theme.base.opacity(veil) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// 대결과 휴식. 같은 장면 위에서 이어진다.
 struct GameLive: View {
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
-    let battle: Battle
     @Binding var isAsking: Bool
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
             if let flow = live.flow, let stage = Game.stage(flow.plan) {
-                let _ = battle.set(flow)
                 content(flow, stage, live.now)
             }
         }

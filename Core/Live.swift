@@ -63,6 +63,14 @@ struct Coach {
     private(set) var heartRate: Int?
     var calories: Double?
     private var counter = SquatCounter()
+    /// 쉬거나 준비하는 동안에도 끊지 않고 세는 것. 새로 세기 시작한 `counter`는 이미 앉는 중이던 첫 개를 놓친다.
+    private var warm = SquatCounter()
+    /// 이번에 세기 시작한 때와, `warm`이 첫 개를 대신 센 때.
+    private var began = Date.distantPast, helped: Date?
+    private var isFirst = true
+    /// 게임에서 쉬는 동안 한 스쿼트와, 쉬기 시작한 때.
+    private var early: [Date] = []
+    private var rested = Date.distantPast
     private var number = 0
     private var done: [UUID] = []
     private var isReceived = false
@@ -72,8 +80,27 @@ struct Coach {
     }
 
     mutating func motion(_ acceleration: Vector, _ gravity: Vector, _ now: Date) -> WorkoutFlow.Event? {
-        guard flow.isCounting, counter.add(acceleration: acceleration, gravity: gravity) else { return nil }
-        return flow.rep(now)
+        let isMove = warm.add(acceleration: acceleration, gravity: gravity)
+        guard flow.isCounting else { return isMove ? hurry(now) : nil }
+        if counter.add(acceleration: acceleration, gravity: gravity) {
+            // 방금 `warm`이 센 바로 그 한 개다.
+            if let helped, now.timeIntervalSince(helped) < 0.6 { return nil }
+        } else {
+            guard isMove, isFirst, now.timeIntervalSince(began) > 0.4 else { return nil }
+            helped = now
+        }
+        isFirst = false
+        let event = flow.rep(now)
+        if event == .setFinished { rested = now }
+        return event
+    }
+
+    /// 대결에서는 쉬는 동안 스쿼트를 잇달아 두 개 하면 기다리지 않고 다음 상대와 싸운다. 그 두 개도 공격으로 친다.
+    private mutating func hurry(_ now: Date) -> WorkoutFlow.Event? {
+        guard case .resting = flow.phase, !flow.isPaused, flow.plan.step?.program == Game.program, now.timeIntervalSince(rested) > 1 else { return nil }
+        early = early.filter { now.timeIntervalSince($0) < 3.5 } + [now]
+        guard early.count > 1 else { return nil }
+        return restarting(now) { $0.startEarly(now, reps: 2) }
     }
 
     mutating func heart(_ rate: Double, _ now: Date) {
@@ -82,14 +109,14 @@ struct Coach {
     }
 
     mutating func tick(_ now: Date) -> WorkoutFlow.Event? {
-        restarting { $0.tick(now) }
+        restarting(now) { $0.tick(now) }
     }
 
     mutating func handle(_ command: Command, _ now: Date) -> WorkoutFlow.Event? {
         guard command.plan == flow.plan.id, !done.contains(command.id) else { return nil }
         done = done.suffix(30) + [command.id]
         if command.action == .received { isReceived = true }
-        return restarting { $0.apply(command, now) }
+        return restarting(now) { $0.apply(command, now) }
     }
 
     mutating func stop(_ now: Date) { flow.stop(now) }
@@ -106,10 +133,16 @@ struct Coach {
     var result: Workout? { flow.workout(calories: calories) }
 
     /// 세기 시작할 때마다 앞 움직임이 이어지지 않게 새로 센다.
-    private mutating func restarting(_ change: (inout WorkoutFlow) -> WorkoutFlow.Event?) -> WorkoutFlow.Event? {
+    private mutating func restarting(_ now: Date, _ change: (inout WorkoutFlow) -> WorkoutFlow.Event?) -> WorkoutFlow.Event? {
         let was = flow.isCounting
         let event = change(&flow)
-        if flow.isCounting, !was || event == .setStarted { counter = SquatCounter() }
+        if flow.isCounting, !was || event == .setStarted {
+            counter = SquatCounter()
+            began = now
+            helped = nil
+            isFirst = true
+            early = []
+        }
         return event
     }
 }

@@ -162,6 +162,15 @@ struct WorkoutFlow: Codable, Equatable {
         return beginSet(now)
     }
 
+    /// 쉬는 동안 이미 `reps`개를 했다. 그만큼 한 채로 다음 세트를 시작한다.
+    mutating func startEarly(_ now: Date, reps done: Int) -> Event? {
+        guard case .resting = phase, !isPaused else { return nil }
+        let event = beginSet(now)
+        reps = done
+        lastRep = now
+        return event
+    }
+
     /// 쉬는 시간을 늘린다.
     mutating func extendRest(_ seconds: Double) {
         guard case .resting(let until) = phase else { return }
@@ -235,5 +244,32 @@ struct WorkoutFlow: Codable, Equatable {
     private mutating func finish(_ now: Date) {
         end = now
         phase = .finished
+    }
+}
+
+/// 소리 내어 거꾸로 세는 때.
+enum Countdown: Equatable {
+    /// 운동이나 다음 세트를 시작하기 전. 3, 2, 1.
+    case start(Int)
+    /// 시간 운동이 끝나기 전. 5부터 1까지.
+    case end(Int)
+    /// 목표까지 남은 개수. 3, 2, 1.
+    case reps(Int)
+}
+
+extension WorkoutFlow {
+    func countdown(_ now: Date) -> Countdown? {
+        guard !isPaused else { return nil }
+        let left = Int(remaining(now).rounded(.up))
+        switch phase {
+        case .ready, .resting: return (1...3).contains(left) ? .start(left) : nil
+        case .active:
+            switch goal {
+            case .time(let whole): return (1...5).contains(left) && left < Int(whole) ? .end(left) : nil
+            case .reps(let goal): return reps > 0 && (1...3).contains(goal - reps) ? .reps(goal - reps) : nil
+            case .free: return nil
+            }
+        case .finished: return nil
+        }
     }
 }

@@ -423,3 +423,29 @@ extension Theme {
         }
     }
 }
+
+extension Theme {
+    /// 화산. 게임에만 나온다.
+    func fireBack(_ pen: Pen, _ t: Double) {
+        if pen.isTiled {
+            // 이어 붙인 자리에서 둥근 빛이 끊겨 보이지 않게 고르게 번지게 한다.
+            pen.fill(Path(CGRect(x: 0, y: 160, width: 352, height: 340)), Pen.fall([(0, Color(0xff6a2b, 0)), (0.6, Color(0xff6a2b, 0.2)), (1, Color(0xff6a2b, 0))], 160, 500))
+        } else {
+            pen.oval(176, 330, 190, 150, Color(0xff6a2b, 0.18))
+        }
+        pen.fill(Pen.shape((-20, 640)) {
+            $0.addLines([CGPoint(x: -20, y: 640), CGPoint(x: 126, y: 306), CGPoint(x: 150, y: 318), CGPoint(x: 176, y: 308), CGPoint(x: 204, y: 318), CGPoint(x: 226, y: 304), CGPoint(x: 372, y: 640)])
+        }, Pen.fall([(0, Color(0x5a2430)), (1, Color(0x2a1018))], 304, 640))
+        let glow = 0.8 + 0.2 * sin(t * 1.7)
+        for line in [[(170.0, 314.0), (162, 372), (178, 420), (158, 520), (172, 640)], [(198, 318), (212, 390), (204, 450), (232, 560), (228, 640)]] {
+            pen.line(line, 11, Color(0xff5a1f, 0.5 * glow))
+            pen.line(line, 5, Color(0xffc04d, glow))
+        }
+        guard !pen.isStill else { return }
+        for i in 0..<26 {
+            let n = Double(i), k = loop(t * (0.1 + Double(i % 4) * 0.03) + n * 0.37, 1)
+            pen.oval(loop(n * 71 + 24 * sin(t * 0.8 + n), 352), 660 - k * 620, 2.4 * (1 - k * 0.5), 2.4 * (1 - k * 0.5), Color(i % 3 == 0 ? 0xffe066 : 0xff8a3a).opacity(1 - k))
+        }
+        for i in 0..<4 { pen.cloud(loop(Double(i) * 118 + t * 5, 460) - 54, 230 - Double(i % 2) * 54, 130, 0.35, Color(0x2a1420)) }
+    }
+}

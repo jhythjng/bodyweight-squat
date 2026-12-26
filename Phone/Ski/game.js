@@ -34,7 +34,7 @@ const fill=new T.DirectionalLight(0xffffff,.7);scene.add(sun,sun.target,hemi,fil
 let W=390,H=800;
 // 화면 선명도. 아이폰 17에 맞춰 높게 시작하고, 화면이 버거우면 한 단계씩 낮춘다(tune.js).
 // 티비(TV)에는 1280x720으로 그리고 티비의 픽셀에 맞춘다. 넓어서 작아 보이는 만큼 당겨 찍는다.
-const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[3,2.6,2.2,1.85,1.5].filter(d=>d<TVDOT-.05):[APP?2.6:2,2.2,1.8,1.5];if(TV)DOTS.unshift(TVDOT);let sharp=DOTS[0],stale=false;
+const TV=window.TV,TVDOT=TV?max(1,min(3,TV.px/1280)):0,DOTS=TV?[3,2.6,2.2,1.85,1.5,1.25].filter(d=>d<TVDOT-.05):[APP?2.6:2,2.2,1.8,1.5];if(TV)DOTS.unshift(TVDOT);let sharp=DOTS[0],stale=false;
 function fit(){stale=false;if(TV){W=1280;H=720;cam.zoom=1.22}else{const r=$('phone').getBoundingClientRect();W=r.width||390;H=r.height||800}R.setPixelRatio(min(sharp,TV?TVDOT:devicePixelRatio||1));R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
 addEventListener('resize',()=>stale=true);
 
@@ -640,7 +640,7 @@ function hud(h){board();thump();$('ride').hidden=S.mode!=='ride';$('lift').hidde
  if(S.mode==='camp'){const b=breath();put('sec',Math.max(0,Math.ceil(S.rest)));put('breath',`${b.in?'들이쉬세요':'내쉬세요'} ${b.n}`);$('ringb').style.transform=`scale(${.55+.45*b.v})`;put('lhr',Math.round(S.hr));{const v=Math.round(S.hr),g=APP?live.calm:S.hr0-20,ok=v<=g;$('rest').style.setProperty('--z',ok?'#5fe08f':ZONE.find(z=>v<z[0])[2]);put('drop',ok?'충분히 쉬었어요':'숨 고르는 중');put('goalt',ok?'출발해도 좋아요':`${v-g} 더 내려가면 돼요`);coolHill(S.hr0>g?(S.hr0-S.hr)/(S.hr0-g):1);put('lhr0','쉬기 시작 '+S.hr0);put('lhr1','목표 '+g)}put('camph',S.lodge?'산장에서 길게 쉬어요':'마시멜로가 익으면 출발');put('tip',S.why?'심박수가 아직 높아서 15초 더 쉬어요.':S.campT<10?`${S.tempo.length?`이번 세트는 1개에 ${(S.tempo.reduce((x,y)=>x+y,0)/S.tempo.length).toFixed(1)}초`:`${comma(S.total*METER)}m 내려왔어요`}. ${HOME()}까지 ${comma(GOAL-S.total*METER)}m`:TIPS[floor(S.campT/10)%3]);pz('lpause')}
  if(APP&&!live.hr){for(const i of['hrn','lhr'])put(i,'–');put('hrz','재는 중');put('drop','심박수를 재는 중');put('goalt','');put('lhr0','');put('lhr1','')}
  if(S.mode==='end'){put('endh',S.stop?'오늘은 여기까지':HOME()+' 도착!');{const w=S.tcnt?` · 1개 평균 ${(S.tsum/S.tcnt).toFixed(1)}초`:'';put('sum',S.stop?`${C.name} ${comma(S.total*METER)}m · 스쿼트 ${S.total}개${w}`:`${C.name} ${comma(GOAL)}m · 스쿼트 ${TOTAL}개${w}`)}}}
-const tune=makeTune(R,DOTS,v=>{sharp=v;fit()},()=>{R.render(scene,cam)},TV?TV.hz||60:60,TV&&((v,n)=>post({pace:`ski ${v} ${n}`})));
+const tune=makeTune(R,DOTS,v=>{sharp=v;fit()},()=>{R.render(scene,cam)},TV?TV.hz||60:60,TV&&((v,n)=>post(v?{pace:`ski ${v} ${n}`}:{stuck:n===30})));
 // 티비: 고른 산을 뒤에서 그려 보며 선명도를 정한다
 let ready=false;function trial(){draw(1e-6);tune.pick()}
 let before=0;function frame(n){const dt=min(.05,(n-before)/1000||0);before=n;if(!window.hold){tune.frame(n,S.mode!=='pick'&&!S.paused);if(stale)fit();step(dt);if(APP&&live.hr)S.hr=live.hr;draw(dt);if(APP)appFrame()}if(wind){const v=opt.wind*(hear?.075:S.paused||S.mode!=='ride'?0:.015+unit((S.v-9)/18)*.1+(S.air?.03:0));wind.gain.setTargetAtTime(v,ac.currentTime,.15);wind.f.frequency.setTargetAtTime(500+(hear?16:S.v)*45,ac.currentTime,.2)}requestAnimationFrame(frame)}
@@ -719,7 +719,7 @@ if(APP){
   const d=(await o.startRendering()).getChannelData(0),b=new Uint8Array(d.length*2),w=new DataView(b.buffer);d.forEach((x,i)=>w.setInt16(i*2,max(-1,min(1,x))*32767,true));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));post({sound:key,data:btoa(s)})}
  const name=k=>COURSES.indexOf(C)+k,bakes=async()=>{const now=C;for(let i=1;i<=10&&C===now;i++)await bake(name('rep'+i),.75,()=>raw.rep(i));for(const k in LONG)if(C===now)await bake(name(k),LONG[k],()=>raw[k]())};
  for(const k in LONG)snd[k]=()=>post({play:name(k)});
- snd.rep=(n=S.rep,left=99)=>{if(opt.rep==='off')return;const told=opt.rep!=='mel';if(told)speak(opt.rep==='num'?NUM(n):left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);post({play:name('rep'+((max(1,n)-1)%10+1)),volume:told?.4:1})};
+ snd.rep=(n=S.rep,left=99)=>{if(opt.rep==='off')return;const told=opt.rep!=='mel';/* 남은 세 개는 앱이 센다 */if(told&&!(left>0&&left<4))speak(opt.rep==='num'?NUM(n):left===0?'해냈다!':left===3?'세 개 남았다!':left===1?'마지막 하나!':n%10===0?'좋았어!':CALL[n%5]);post({play:name('rep'+((max(1,n)-1)%10+1)),volume:told?.4:1})};
  const pickHill=show;show=function(c,l){pickHill(c,l);clearTimeout(bakes.t);bakes.t=setTimeout(bakes,350)};
  bake('wind',4,()=>{wind.gain.value=.145*LOUD});
  $('close').onclick=()=>{save();post({close:true})};$('wcancel').onclick=()=>post({cancel:true});

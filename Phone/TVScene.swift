@@ -5,9 +5,6 @@ struct TVScene: View {
     enum Cast {
         case none
         case climb(Climb)
-        case battle(Battle, level: Int)
-        /// 스테이지를 고를 때. 용사 앞에 상대가 줄지어 선다.
-        case lineup(Game.Stage, level: Int)
     }
 
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -33,10 +30,6 @@ struct TVScene: View {
                         .frame(width: u(1280), height: u(720), alignment: .top)
                 }
                 Sprites(sprites: movers(now), z: Self.far, left: 260 * Self.far, top: -100 * Self.far, isGray: isPaused, now: now)
-                if let floor {
-                    Drawing(sheet: sheet(.land)).equatable()
-                    if theme.id == "water" { Sprites(sprites: theme.weeds(time(now), floor.y / floor.z + 4), z: floor.z, left: floor.left, top: 0, isGray: isPaused, now: now) }
-                }
                 actors(now)
             }
         }
@@ -50,8 +43,8 @@ struct TVScene: View {
 
     private var isLive: Bool {
         switch cast {
-        case .climb, .battle: return true
-        case .none, .lineup: return false
+        case .climb: return true
+        case .none: return false
         }
     }
 
@@ -59,40 +52,22 @@ struct TVScene: View {
         switch cast {
         case .none: return theme.menu
         case .climb(let climb): return climb.shown
-        case .battle, .lineup: return theme.battle
-        }
-    }
-
-    /// 앞쪽 땅의 크기와 왼쪽 끝, 바닥의 높이. 땅이 함께 움직이는 운동에는 없다.
-    fileprivate typealias Floor = (z: Double, left: Double, y: Double)
-    private static let battle: Floor = (2.4, 400, 562)
-
-    private var floor: Floor? {
-        switch cast {
-        case .none, .climb: return nil
-        case .battle: return Self.battle
-        case .lineup(let stage, _): return (stage.monsters.count > 3 ? 1.45 : 1.9, 0, 560)
         }
     }
 
     private func sheet(_ kind: Sheet.Kind) -> Sheet {
         var q = kind == .back ? progress : 0
         if kind == .back, case .climb(let climb) = cast { q = climb.scene }
-        return Sheet(kind: kind, theme: theme, q: q, z: floor?.z ?? 0, left: floor?.left ?? 0, y: floor?.y ?? 0, isGray: isPaused)
+        return Sheet(kind: kind, theme: theme, q: q, isGray: isPaused)
     }
 
     private func advance(_ now: Date) {
         switch cast {
-        case .none, .lineup: break
+        case .none: break
         case .climb(let climb):
             climb.isStill = isStill
             climb.stage = CGRect(x: 0, y: 0, width: Pen.width * 2.6, height: 588)
             climb.advance(now)
-        case .battle(let battle, let level):
-            battle.isStill = isStill
-            battle.level = level
-            battle.stage = CGRect(x: 0, y: 0, width: Pen.width * 2.4, height: 562)
-            battle.advance(now)
         }
     }
 
@@ -104,8 +79,6 @@ struct TVScene: View {
         switch cast {
         case .none: return theme.sprites(theme.menu, t, t * 0.12)
         case .climb(let climb): return theme.sprites(climb.shown, climb.time, climb.height, splash: climb.splash)
-        case .battle: return theme.sprites(theme.battle, t, t * 0.1)
-        case .lineup: return theme.sprites(theme.battle, t, 0)
         }
     }
 
@@ -114,26 +87,6 @@ struct TVScene: View {
         switch cast {
         case .none: EmptyView()
         case .climb(let climb): climber(climb, now)
-        case .battle(let battle, _):
-            let floor = Self.battle
-            ForEach(Battle.Actor.allCases, id: \.self) { actor in
-                if let place = battle.place(actor) {
-                    Cell(place: place, z: floor.z, x: floor.left, y: floor.y, isGray: isPaused, now: now) { battle.draw(actor, $0, theme) }
-                }
-            }
-        case .lineup(let stage, let level):
-            let floor = floor ?? Self.battle, z = floor.z, t = time(now), count = stage.monsters.count, step = count > 3 ? 143.0 : count > 2 ? 185 : 235
-            Cell(place: CGRect(x: -68, y: -130, width: 154, height: 142), z: z, x: count > 3 ? 545 : 585, y: floor.y, now: now) { pen in
-                pen.moved(0, 64 - 128 * 0.967) {
-                    Figure.draw($0, theme, squat: (1 - cos(t * 2 * .pi / 2.8)) / 2, arms: 0, size: 128, raised: true, level: level, time: t)
-                }
-            }
-            ForEach(stage.monsters.indices, id: \.self) { i in
-                let monster = stage.monsters[i], r = monster.isBoss ? 1.3 : 1
-                Cell(place: CGRect(x: -84 * r, y: -122 * r, width: 168 * r, height: 134 * r), z: z, x: 1120 - Double(count - 1 - i) * step, y: floor.y, now: now) {
-                    monster.draw($0, theme.id, t + Double(i), scale: r)
-                }
-            }
         }
     }
 
@@ -224,13 +177,11 @@ private extension Pen {
 
 /// 한 번만 그려 두는 그림 한 장.
 private struct Sheet: Equatable {
-    /// 먼 풍경, 물속, 대결의 땅, 올라가면 멀어지는 땅.
-    enum Kind { case back, deep, land, ground }
+    /// 먼 풍경, 물속, 올라가면 멀어지는 땅.
+    enum Kind { case back, deep, ground }
     var kind: Kind
     var theme: Theme
     var q: Double
-    /// 앞쪽 땅의 크기와 자리.
-    var z, left, y: Double
     var isGray: Bool
 }
 
@@ -250,7 +201,6 @@ private struct Drawing: View, Equatable {
                 pen.g.scaleBy(x: TVScene.far, y: TVScene.far)
                 pen.g.translateBy(x: 260, y: 0)
                 pen.tiled(-260...540) { theme.deep($0) }
-            case .land: pen.near(sheet.z, sheet.left) { pen, wide in pen.tiled(wide) { theme.arena($0, sheet.y / sheet.z + 4, 1) } }
             case .ground: pen.near(2.6, 385) { pen, wide in pen.tiled(wide) { theme.ground($0, 211) } }
             }
         }
@@ -445,13 +395,6 @@ extension Theme {
             })
         }
         return all
-    }
-
-    /// 물속 대결의 바닥에 난 풀.
-    func weeds(_ t: Double, _ y: Double) -> [Sprite] {
-        [(-40.0, 36.0), (-24, 54), (24, 54), (40, 36), (322, 60), (338, 40), (365, 40), (381, 60), (662, 60), (678, 36)].map { x, h in
-            Sprite(id: "grass\(x)", x: x, y: y - 26, w: 16, h: 42, turn: 0.07 * sin(t + x)) { $0.moved(-x, 26 - y) { $0.grass(x, y, h, x) } }
-        }
     }
 
     private func woodSprites(_ q: Double, _ t: Double, _ climb: Double) -> [Sprite] {
