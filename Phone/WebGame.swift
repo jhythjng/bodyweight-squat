@@ -204,7 +204,6 @@ final class WebGame: NSObject, ObservableObject {
         var start: Journey.Course?
         var prefs: Prefs?
         var more: Double?
-        var fix: Int?
         var sound, data, play, say: String?
         var volume, wind: Double?
         var menu: Menu?
@@ -239,7 +238,6 @@ final class WebGame: NSObject, ObservableObject {
             live.sounds.blow(wind)
         }
         if let isPaused = message.pause { live.setPaused(isPaused) }
-        if let change = message.fix, abs(change) == 1 { live.adjust(change) }
         if message.more != nil { live.extendRest(15) }
         if message.skip == true { live.skipRest() }
         if message.stop == true { live.stop() }

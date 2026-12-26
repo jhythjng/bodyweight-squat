@@ -204,6 +204,8 @@ struct RemoteView: View {
 
     private func content(_ flow: WorkoutFlow, _ now: Date) -> some View {
         let isRest = flow.isResting, plan = flow.plan
+        // 게임에서는 개수를 고치지 않는다. 끝난 뒤 기록 화면에서 고친다.
+        let isGame = web.web != nil || Game.stage(plan) != nil
         return VStack(spacing: px(14)) {
             HStack {
                 Label(flow.isPaused ? "일시정지됨" : plan.title, systemImage: "tv.fill").text(18, .bold).lineLimit(1)
@@ -224,8 +226,10 @@ struct RemoteView: View {
                 Text(isRest ? "휴식" : plan.hasSets ? "\(flow.setNumber)\(plan.unit) / 총 \(plan.goals.count)\(plan.isTimed ? "번" : "세트")" : "지금까지")
                     .text(20, .bold).foregroundStyle(theme.quiet)
                 HStack {
-                    RoundButton(symbol: "minus", label: "한 개 빼기") { live.adjust(-1) }
-                    Spacer()
+                    if !isGame {
+                        RoundButton(symbol: "minus", label: "한 개 빼기") { live.adjust(-1) }
+                        Spacer()
+                    }
                     Group {
                         if isRest || plan.isTimed {
                             Text(Format.time(flow.remaining(now).rounded(.up)))
@@ -233,14 +237,16 @@ struct RemoteView: View {
                             Text("\(flow.reps)").modifier(Pop(value: flow.reps))
                         }
                     }
-                    .text(isRest || plan.isTimed ? 92 : 150, .semibold)
+                    .text(isRest || plan.isTimed ? isGame ? 128 : 92 : isGame ? 200 : 150, .semibold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .frame(height: px(160))
-                    Spacer()
-                    RoundButton(symbol: "plus", label: "한 개 더하기") { live.adjust(1) }
+                    .frame(height: px(isGame ? 200 : 160))
+                    if !isGame {
+                        Spacer()
+                        RoundButton(symbol: "plus", label: "한 개 더하기") { live.adjust(1) }
+                    }
                 }
-                Text(note(flow)).text(22, .bold)
+                Text(note(flow)).text(isGame ? 26 : 22, .bold)
             }
             .monospacedDigit()
             .accessibilityElement(children: .contain)

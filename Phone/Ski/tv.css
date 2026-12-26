@@ -3,7 +3,7 @@
 #tv{background:#000}#tv #phone{position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.25);width:1280px;height:720px;max-width:none;max-height:none;margin:0;border-radius:0;color:#fff;font-size:20px;line-height:1.4}
 #tv #phone::before{height:100%;background:linear-gradient(90deg,rgba(6,20,60,.6),rgba(6,20,60,.22) 30%,transparent 46%),linear-gradient(rgba(6,20,60,.35),transparent 24%)}
 #tv .hud{padding:44px 60px}
-#tv .hud button,#tv :is(#go,.tries,.gorow,#fix,.moves,.act,.two){display:none}
+#tv .hud button,#tv :is(#go,.tries,.gorow,.moves,.act,.two){display:none}
 #tv :is(#sound,#ask){visibility:hidden}
 /* 왼쪽: 어디, 몇 세트, 개수 */
 #tv .top{align-items:flex-start;min-height:0}#tv .top b{font-size:30px;line-height:1.25}#tv .top span{font-size:22px;line-height:1.35}#tv .top br{display:none}#tv .top :is(b,span){display:block}

@@ -53,7 +53,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:active{tra
 #info{background:var(--panel);border-radius:18px;padding:11px 14px 9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 16px;position:relative}#info::after{content:"";position:absolute;left:50%;top:13px;bottom:11px;width:1px;background:#ffffff33}
 .pulse{display:flex;align-items:center;gap:7px;color:var(--z)}.pulse svg.hb{width:24px;height:22px;color:inherit;flex:none}.pulse b{color:#fff;font-size:26px;line-height:1;white-space:nowrap}.pulse em{font-style:normal;font-size:15px;font-weight:800;white-space:nowrap}
 .hill{position:relative;height:40px}.hill>svg:first-child{display:block;width:100%;height:100%;border-radius:0 0 8px 8px}.mini{position:absolute;width:24px;height:24px;transform:translate(-50%,-92%)}.hill.off .mini{opacity:0}
-.gorow{display:grid;grid-template-columns:74px 1fr;gap:8px}#minus{font-size:15px;line-height:1.2;border-radius:22px}
+.gorow{display:grid}
 #rail{position:absolute;right:20px;top:27%;height:23%;width:6px;border-radius:3px;background:rgba(12,28,72,.55)}#fillr{position:absolute;inset:auto 0 0;background:#ffb52e;border-radius:3px}
 #ticks b{position:absolute;right:17px;transform:translateY(50%);font-size:14px;white-space:nowrap;text-shadow:0 1px 3px #0b1c48,0 0 7px #0b1c48,0 0 2px #0b1c48;transition:opacity .2s}#ticks i{position:absolute;left:-3px;width:12px;height:3px;margin-bottom:-1px;border-radius:2px;background:#fff}
 #mark{position:absolute;left:-6px;width:18px;height:18px;margin-bottom:-9px;border-radius:50%;background:#ff7a2b;border:3px solid #fff}#alt{position:absolute;right:20px;top:50%;transform:translateY(-50%);background:#c94a0a;border-radius:9px;padding:2px 8px;font-size:14px;font-weight:700;white-space:nowrap}
@@ -66,8 +66,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:active{tra
 .veil .sheet b{font-size:16px;text-align:left}.sheet .seg{background:#1f386e}.quad{grid-template-columns:repeat(4,1fr)}.duo{grid-template-columns:1fr 1fr}
 .sky #sndp{position:absolute;z-index:4;right:12px;top:12px;padding:0 14px;font-size:14px}#bar .lo{height:14px;background:#ff7b5c}.key{gap:12px}.key .k3::before{background:#ff7b5c}#title{inset:43% 0 auto}#title.low{top:59%}#rail{transition:opacity .15s}
 /* 앱 안에서 */
-body:not(.app) :is(#plus,#close){display:none}
-.app :is(#go,.tries,#end){display:none!important}
+body:not(.app) #close{display:none}
+.app :is(.gorow,.tries,#end){display:none!important}
 .app #phone{max-width:none;max-height:none;margin:0;border-radius:0}
 .app .hud{padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
 .app #rail{top:37%;height:21%}
@@ -81,10 +81,10 @@ body:not(.app) :is(#plus,#close){display:none}
 /* 단추 크기: 기호 단추는 48, 누르는 큰 단추는 모두 56, 고르는 작은 단추는 44 */
 .ic{flex:none;width:48px;height:48px;min-height:48px;padding:0!important;display:grid;place-items:center;background:var(--panel);border-radius:16px}.ic svg{width:22px;height:22px;display:block}
 .pz svg:last-child,.pz.on svg:first-child{display:none}.pz.on svg:last-child{display:block}
-.main,.two button,.two .main,#leave,#go,#minus,#plus,#pick .main{min-height:56px;height:56px;border-radius:18px;font-size:18px;font-weight:800;line-height:1.2}
+.main,.two button,.two .main,#leave,#go,#pick .main{min-height:56px;height:56px;border-radius:18px;font-size:18px;font-weight:800;line-height:1.2}
 .two{grid-template-columns:1fr 1fr;gap:8px}.two.act{grid-template-columns:56px 56px 1fr 1fr}.two.act button{font-size:17px!important;letter-spacing:-.02em;padding:0 4px}.two.act .ic{width:56px;height:56px;border-radius:18px}.act .ic svg{width:24px;height:24px}
 .sky .ic{position:absolute;z-index:4;top:max(12px,env(safe-area-inset-top));right:12px}.sky :is(#sndp,#close){width:48px;top:max(12px,env(safe-area-inset-top))}.sky #close{right:auto;left:12px}
-.top{gap:8px}#pausei{width:48px}.gorow{grid-template-columns:1fr 1.7fr}
+.top{gap:8px}#pausei{width:48px}
 /* 소리 크기 막대 */
 .vh{display:flex;justify-content:space-between;align-items:baseline}.vh span{font-size:15px;color:var(--go);font-variant-numeric:tabular-nums}
 .vol{display:grid;grid-template-columns:24px 1fr 24px;gap:12px;align-items:center;background:#1f386e;border-radius:16px;padding:0 14px;height:56px;margin-bottom:6px}.vol svg{width:24px;height:24px;color:var(--quiet)}
@@ -92,7 +92,7 @@ body:not(.app) :is(#plus,#close){display:none}
 #vol::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--go) var(--v,50%),#0e2148 var(--v,50%))}
 #vol::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 #vol::-moz-range-track{height:8px;border-radius:4px;background:#0e2148}#vol::-moz-range-progress{height:8px;border-radius:4px;background:var(--go)}#vol::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
-.app .gorow{grid-template-columns:1fr 1fr}
+.app:not(#tv) #info{padding:16px 18px 14px;gap:8px 20px}.app:not(#tv) #info .pulse{display:grid;grid-template-columns:32px minmax(0,1fr);gap:2px 10px}.app:not(#tv) #info .pulse .hb{width:32px;height:30px;grid-row:1/3}.app:not(#tv) #info .pulse b{font-size:36px}.app:not(#tv) #info .pulse em{font-size:16px;line-height:1.25}.app:not(#tv) #info .hill{height:46px}
 </style>
 <link rel="stylesheet" href="../Ski/tv.css">
 </head>
@@ -110,7 +110,7 @@ body:not(.app) :is(#plus,#close){display:none}
   <div id="rail" aria-hidden="true"><div id="fillr"></div><div id="ticks"></div><div id="mark"><span id="alt"></span></div></div>
   <div class="bottom" id="bot">
     <div id="info"><div class="pulse" id="hb"><svg class="hb" viewBox="0 0 24 22" aria-hidden="true"><path fill="currentColor" d="M12 21.300C5.200 15.800 1 12 1 7.200 1 3.700 3.700 1 7 1c2 0 3.900 1 5 2.600C13.100 2 15 1 17 1c3.300 0 6 2.700 6 6.200 0 4.800-4.200 8.600-11 14.100z"/></svg><b id="hr"></b><em id="hrs"></em></div><div class="pulse" id="tempo"><svg class="hb" viewBox="0 0 24 22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="13" r="7.6"/><path d="M12 13V8.800M9.500 1.600h5M12 1.600v3.500"/></g></svg><b id="pace"></b><em id="paces"></em></div><div class="hill" id="hillh" aria-hidden="true"></div><div class="hill" id="hillt" aria-hidden="true"></div></div>
-    <div class="gorow"><button id="minus">하나 빼기</button><button id="plus">하나 더하기</button><button class="main" id="go">스쿼트 한 개</button></div>
+    <div class="gorow"><button class="main" id="go">스쿼트 한 개</button></div>
     <div class="tries"><button id="auto" aria-pressed="false">자동으로</button><button id="toten">10번째</button><button id="torest">쉬는 곳</button><button id="toend">막판</button></div>
   </div>
 </div>

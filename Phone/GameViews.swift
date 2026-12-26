@@ -71,26 +71,21 @@ struct GameLive: View {
             }
             .card(16, 11)
             if live.isLost { LostNote() }
-            HStack {
-                RoundButton(symbol: "minus", label: "한 개 빼기", isDark: true) { live.adjust(-1) }
-                Spacer()
-                VStack(spacing: px(-4)) {
-                    if isRest {
-                        Text(Format.time(flow.remaining(now).rounded(.up))).text(72, .semibold)
-                        Text("방금 \(flow.sets.last?.reps ?? 0)개 · 숨을 고르세요").text(16, .semibold)
-                    } else {
-                        Text("\(flow.reps)").text(92, .semibold).modifier(Pop(value: flow.reps))
-                        Text(left == 1 ? "마지막 한 방!" : "\(left)개 남음").text(17, .bold)
-                    }
+            VStack(spacing: px(-16)) {
+                if isRest {
+                    Text(Format.time(flow.remaining(now).rounded(.up))).text(100, .semibold)
+                    Text("방금 \(flow.sets.last?.reps ?? 0)개 · 숨을 고르세요").text(20, .semibold)
+                } else {
+                    Text("\(flow.reps)").text(124, .semibold).modifier(Pop(value: flow.reps))
+                    Text(left == 1 ? "마지막 한 방!" : "\(left)개 남음").text(21, .bold)
                 }
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.updatesFrequently)
-                Spacer()
-                RoundButton(symbol: "plus", label: "한 개 더하기", isDark: true) { live.adjust(1) }
             }
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
             Color.clear.frame(minHeight: px(150), maxHeight: .infinity).stageMark()
             LiveHeartCard()
             HStack {
