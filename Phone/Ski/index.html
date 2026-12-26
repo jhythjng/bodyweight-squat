@@ -136,8 +136,10 @@ body:not(.app) :is(#fix,#close){display:none}
 #vol::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 #vol::-moz-range-track{height:8px;border-radius:4px;background:#0e2148}#vol::-moz-range-progress{height:8px;border-radius:4px;background:var(--go)}#vol::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
 </style>
+<link rel="stylesheet" href="tv.css">
 </head>
 <body>
+<script>/* 티비에 띄울 때 앱이 window.TV에 화면 크기(w, h)와 가로 픽셀(px)을 넣어 준다 */if(window.TV){document.body.id='tv';document.body.classList.add('ski');document.querySelector('meta[name=viewport]').content='width='+Math.max(1600,Math.ceil(900*TV.w/TV.h))+',user-scalable=no'}</script>
 <div id="phone">
 <canvas id="c" aria-label="설산을 내려오는 스키 게임 장면"></canvas>
 <div id="say" hidden></div>
@@ -167,6 +169,7 @@ body:not(.app) :is(#fix,#close){display:none}
   <div id="themes" class="scenes" role="group" aria-label="테마"></div>
   <div class="seg" id="people" role="group" aria-label="주인공"></div>
   <button class="main" id="start">출발</button>
+  <p class="hint" hidden>아이폰에서 고르고 출발을 누르세요</p>
 </div>
 <div class="hud" id="lift" hidden>
   <div class="left"><span id="camph"></span><strong id="sec">30</strong><span><i id="ringb"></i><span id="breath"></span></span></div>
@@ -187,6 +190,7 @@ body:not(.app) :is(#fix,#close){display:none}
   <b class="vh">바람 소리<span id="volt"></span></b><label class="vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/></svg><input type="range" id="vol" min="0" max="100" step="5" aria-label="바람 소리 크기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a.8.8 0 0 0 1.300-.6V5.300a.8.8 0 0 0-1.300-.6L7.200 8.500H4a1 1 0 0 0-1 1Z" fill="currentColor"/><path d="M16.200 8.800a4.600 4.600 0 0 1 0 6.400M18.800 6a8.500 8.500 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></label>
   <button class="main" id="sclose">닫기</button></div></div>
 <div class="veil" id="ask" role="dialog" aria-label="운동 중지" hidden><div class="sheet"><h2>여기서 그만할까요?</h2><p id="sofar"></p><div class="two"><button id="quit">중지하기</button><button class="main" id="keep">계속하기</button></div></div></div>
+<div id="tvhold" role="status" hidden>잠시 멈췄어요</div>
 <div id="lost" role="status" hidden>워치 소식을 기다리는 중이에요</div>
 <div class="veil" id="wait" role="status" hidden><strong id="wn"></strong><p id="wt"></p><button id="wcancel">그만두기</button></div>
 <div id="load">설산을 만드는 중입니다</div>

@@ -600,7 +600,7 @@ private struct ColorRing: View {
     }
 }
 
-private struct BeatingHeart: View {
+struct BeatingHeart: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     let rate: Int?
     let age: Int

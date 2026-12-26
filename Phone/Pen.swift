@@ -3,6 +3,10 @@ import SwiftUI
 /// 테마 그림을 그리는 도구. 좌표는 폭 352짜리 화면을 기준으로 한다.
 struct Pen {
     var g: GraphicsContext
+    /// 넓은 티비를 채우려고 이어 붙이는 그림인지.
+    var isTiled = false
+    /// 이어 붙인 것 가운데 가운데 한 장이 아닌 것. 해와 달처럼 하나뿐인 것은 그리지 않는다.
+    var isCopy = false
 
     static let width = 352.0
     static let pi = Double.pi
@@ -41,12 +45,37 @@ struct Pen {
         draw(pen)
     }
 
+    /// 하나뿐인 것. 이어 붙인 그림에서는 가운데 한 장에만, 가장자리에서 잘리지 않게 `shift`만큼 옮겨 그린다.
+    func once(_ amount: Double, shift: Double = 0, _ draw: (Pen) -> Void) {
+        if !isCopy { fade(amount) { $0.moved(isTiled ? shift : 0, 0, draw) } }
+    }
+
+    /// 옆으로 지나가는 것. 이어 붙인 그림에서는 이은 자리에서 잘리지 않게 가장자리에서 흐려진다.
+    func passing(_ x: Double, _ draw: (Pen) -> Void) {
+        if isTiled { once(unit(min(x - 34, Self.width - 34 - x) / 30), draw) } else { draw(self) }
+    }
+
     func moved(_ x: Double, _ y: Double, turn: Double = 0, scale: Double = 1, flip: Bool = false, _ draw: (Pen) -> Void) {
         var pen = self
         pen.g.translateBy(x: x, y: y)
         pen.g.rotate(by: .radians(turn))
         pen.g.scaleBy(x: flip ? -scale : scale, y: scale)
         draw(pen)
+    }
+
+    /// 폭 352짜리 그림을 좌우로 뒤집어 가며 이어 붙여 넓은 화면을 채운다.
+    func tiled(_ range: ClosedRange<Double>, _ draw: (Pen) -> Void) {
+        // 이은 자리가 보이지 않게 조금 겹친다.
+        let step = Self.width - 1.5
+        for k in Int((range.lowerBound / step).rounded(.down))...Int((range.upperBound / step).rounded(.up)) - 1 {
+            let isFlipped = k % 2 != 0, left = Double(k) * step
+            clipped(Path(CGRect(x: left, y: -2000, width: Self.width, height: 6000))) { pen in
+                var pen = pen
+                pen.isTiled = true
+                pen.isCopy = k != 0
+                pen.moved(isFlipped ? left + Self.width : left, 0, flip: isFlipped, draw)
+            }
+        }
     }
 
     func clipped(_ path: Path, _ draw: (Pen) -> Void) {

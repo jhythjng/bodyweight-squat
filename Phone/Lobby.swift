@@ -22,13 +22,14 @@ struct GameEntry: Identifiable {
 /// 게임 탭의 첫 화면. 게임이 둘이면 큰 카드 두 장, 셋부터는 마지막에 한 게임만 크게 보여 준다.
 struct LobbyView: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var tv: TV
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Binding var page: Page
     @State private var sheet: Int? = 0
 
     var body: some View {
-        let records = library.records, games = games(records)
+        let records = library.records, games = Self.games(records)
         VStack(spacing: px(12)) {
             header(records.level)
             if games.count <= 2 {
@@ -41,7 +42,7 @@ struct LobbyView: View {
         }
     }
 
-    private func games(_ records: Records) -> [GameEntry] {
+    static func games(_ records: Records) -> [GameEntry] {
         let stage = Game.stages[records.nextStage], isAll = records.stars.count == Game.stages.count
         var games = [
             entry(.ski, "스쿼트 스키", unit: "산", .ski, records),
@@ -64,7 +65,7 @@ struct LobbyView: View {
         return games
     }
 
-    private func entry(_ journey: Journey, _ name: String, unit: String, _ picture: GameEntry.Picture, _ records: Records) -> GameEntry {
+    private static func entry(_ journey: Journey, _ name: String, unit: String, _ picture: GameEntry.Picture, _ records: Records) -> GameEntry {
         GameEntry(id: journey.program, name: name, unit: unit, parts: journey.names.indices.map { records.courses(journey).contains($0) ? 1 : 0 },
                   next: records.nextCourse(journey).map { "\(journey.names[$0]) \(journey.reps[$0])개" }, page: .web(journey.program), picture: picture)
     }
@@ -77,6 +78,15 @@ struct LobbyView: View {
     private func header(_ level: Level) -> some View {
         HStack {
             Text("게임").text(34, .bold).accessibilityAddTraits(.isHeader)
+            Button { page = .tv } label: {
+                Image(systemName: tv.isOn ? "tv.fill" : "tv").text(19, .semibold)
+                    .foregroundStyle(tv.isOn ? theme.onAccent : .white)
+                    .frame(width: max(44, px(44)), height: max(44, px(44)))
+                    .background(tv.isOn ? theme.accent : theme.control, in: Circle())
+            }
+            .buttonStyle(Springy())
+            .accessibilityLabel("티비로 보기")
+            .accessibilityValue(tv.isOn ? "연결됨" : "연결 안 됨")
             Spacer()
             Button { page = .level } label: {
                 VStack(alignment: .trailing, spacing: px(6)) {
@@ -251,7 +261,7 @@ private struct Tag: View {
     }
 }
 
-private struct GamePicture: View {
+struct GamePicture: View {
     let picture: GameEntry.Picture
     let level: Int
     let moves: Bool
@@ -306,11 +316,12 @@ private struct MonsterScene: View {
 struct StagesView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
+    @EnvironmentObject private var tv: TV
     @Environment(\.theme) private var theme
     @Binding var page: Page
     @State private var chosen = 0
 
-    private static let grades = ["쉬움", "보통", "어려움", "힘듦", "최고"]
+    static let grades = ["쉬움", "보통", "어려움", "힘듦", "최고"]
     private static let notes = ["말랑이가 사는 곳", "복어와 문어가 사는 곳", "번개 새가 나는 곳", "로봇이 지키는 곳", "용이 잠든 곳"]
 
     var body: some View {
@@ -372,7 +383,12 @@ struct StagesView: View {
             .padding(.bottom, px(4))
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onAppear { chosen = records.nextStage }
+        .onAppear {
+            chosen = records.nextStage
+            tv.stage = chosen
+        }
+        .onChange(of: chosen) { tv.stage = chosen }
+        .onDisappear { tv.stage = nil }
         .ticks(chosen)
     }
 

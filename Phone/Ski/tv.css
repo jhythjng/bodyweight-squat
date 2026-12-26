@@ -1,0 +1,48 @@
+/* 티비 화면(스키와 달리기가 같이 쓴다). 1280x720으로 그리고 통째로 늘린다. 3m 떨어져 보므로 글자는 20px(티비 30px) 아래로 쓰지 않는다.
+   #tv는 티비에 띄울 때만 body에 붙는다. 단추는 모두 아이폰 리모컨(Phone/TVRemote.swift)에 있다. */
+#tv{background:#000}#tv #phone{position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.25);width:1280px;height:720px;max-width:none;max-height:none;margin:0;border-radius:0;color:#fff;font-size:20px;line-height:1.4}
+#tv #phone::before{height:100%;background:linear-gradient(90deg,rgba(6,20,60,.6),rgba(6,20,60,.22) 30%,transparent 46%),linear-gradient(rgba(6,20,60,.35),transparent 24%)}
+#tv .hud{padding:44px 60px}
+#tv .hud button,#tv :is(#go,.tries,.gorow,#fix,.moves,.act,.two){display:none}
+#tv :is(#sound,#ask){visibility:hidden}
+/* 왼쪽: 어디, 몇 세트, 개수 */
+#tv .top{align-items:flex-start;min-height:0}#tv .top b{font-size:30px;line-height:1.25}#tv .top span{font-size:22px;line-height:1.35}#tv .top br{display:none}#tv .top :is(b,span){display:block}
+#tv #dots{width:400px;margin-top:12px;gap:6px}#tv #dots i{height:9px;border-radius:5px;flex:1}
+#tv .count{text-align:left;margin-top:6px}#tv .count strong{font-size:230px;line-height:.98;letter-spacing:-.04em;margin-left:-8px;transform-origin:0 60%}
+#tv .count :is(em,#left){font-size:32px;font-weight:800}
+#tv #far{font-size:24px;margin-top:2px}#tv #far b{font-size:36px}
+#tv #vs{align-self:flex-start;font-size:22px;padding:8px 18px;border-radius:18px;margin-top:14px}
+/* 오른쪽: 얼마나 왔는지 */
+#tv #rail{right:76px;top:120px;height:330px;width:10px;border-radius:5px}#tv #ticks b{font-size:20px;right:28px}#tv #ticks i{width:18px;height:4px;left:-4px}
+#tv #mark{width:28px;height:28px;left:-9px;margin-top:-14px;border-width:4px}#tv.run #mark{margin-top:0;margin-bottom:-14px}#tv #alt{font-size:22px;right:32px;padding:4px 12px;border-radius:12px}
+/* 아래: 심박수와 속도 */
+#tv #ride .bottom{position:absolute;left:60px;bottom:40px;width:600px;margin:0}
+#tv #info{padding:16px 24px 14px;border-radius:26px;gap:6px 32px}#tv #info .pulse{gap:10px}#tv #info .pulse .hb{width:36px;height:33px}#tv #info .pulse b{font-size:42px}#tv #info em{font-size:22px}#tv .hill{height:52px}#tv :is(.skier,.mini){width:34px;height:34px}
+#tv #sign{padding:14px 44px 12px;min-width:340px}#tv #sign :is(small,b,span){height:auto;line-height:1.35}#tv #sign small{font-size:20px}#tv #sign b{font-size:40px}#tv #sign span{font-size:22px}#tv.run #sign{top:64px}
+#tv #title{font-size:60px;top:214px;bottom:auto;inset-inline:0}#tv #title.low{top:400px}
+#tv #say{font-size:24px;padding:8px 18px;border-radius:22px}#tv #who{font-size:20px}#tv :is(.tag,#pin){font-size:20px}#tv #pin b{font-size:22px}
+/* 쉬는 시간 */
+#tv .rest :is(.left,.big){text-align:left;margin:0}#tv .rest :is(.left,.big) span{font-size:28px;font-weight:700;display:block}#tv .rest #sec{font-size:210px;line-height:1;letter-spacing:-.04em;margin-left:-6px}#tv #ringb{width:34px;height:34px;vertical-align:-7px;margin-right:12px}
+#tv .rest .bottom{position:absolute;left:60px;bottom:40px;width:520px;margin:0;gap:12px}
+#tv .rest .card{padding:18px 24px;border-radius:26px}#tv .rest .card:has(#routes){display:none}
+#tv .rest .pulse{gap:14px}#tv .rest .pulse .hb{width:48px;height:44px}#tv .rest .pulse b{font-size:60px;min-width:112px}#tv .zone em{font-size:26px}#tv .zone span{font-size:21px!important}#tv .ends{font-size:20px}#tv #hillc{height:60px;margin-top:10px}
+#tv .note{font-size:21px!important;padding:9px 16px;border-radius:16px;text-align:left}
+/* 고르기 */
+#tv #pick{padding:0 60px 40px;gap:14px}#tv #pick .sky{margin:0 -60px;padding:34px 0 0;min-height:0;flex:1}#tv .sky h1{font-size:46px}#tv.run .sky h1{top:30px}
+#tv #pick :is(#range,#world) button{display:flex}#tv #world button{display:block}
+#tv :is(#range,#world) em{font-size:22px;border-radius:14px;padding:5px 14px;bottom:14px}#tv #names{font-size:22px;margin:0 -60px}
+#tv #pick :is(#levels,#themes,#times,#people){display:none}
+#tv .line,#tv #cline{font-size:24px}#tv :is(.line,#cline) b{font-size:36px;margin-right:14px}
+#tv #pick .card{padding:18px 26px;border-radius:26px}#tv .row{font-size:26px}#tv .row.key{font-size:20px;justify-content:flex-start}#tv .key{font-size:20px;gap:26px}#tv #bar{height:30px;margin:12px 0}#tv.run #bar i{height:30px}#tv.run #bar .re{height:12px}
+#tv #pcard .key{display:inline-flex;margin-right:26px}#tv .hint{text-align:center;font-size:26px;font-weight:800;color:#ffc34d}
+/* 끝 */
+#tv #end{gap:16px;padding-bottom:60px}#tv #end :is(h1,h2){font-size:68px}#tv #end p{font-size:28px}#tv #sum:not(p){align-self:center;width:760px;padding:18px;border-radius:26px}#tv #sum b{font-size:40px}#tv #sum span{font-size:22px}
+#tv :is(#load,#nogl){font-size:30px}
+#tv #range{margin-top:0;min-height:0}#tv #range svg{height:258px}#tv #breath{display:inline!important}#tv #pick .sky{flex:0 0 346px}#tv #pick .card{padding:14px 26px}
+/* 말풍선은 거리 표시와 겹치지 않게 사람 오른쪽에 */
+#tv #say{transform:translate(44px,0)}#tv #say::after{left:-7px;bottom:auto;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:#fff;border-left:0}
+#tv #phone:has(#title.on) #say{display:none}
+/* 앱의 알림 */
+#tv #wait{padding:0}#tv #wait strong{font-size:300px}#tv #wait p{font-size:36px}#tv #wait button{display:none}
+#tv #lost{left:auto;right:60px;top:auto;bottom:44px;transform:none;font-size:24px;border-radius:20px;padding:12px 22px}
+#tvhold{display:none}#tv #tvhold:not([hidden]){display:block;position:absolute;z-index:3;left:50%;top:32%;transform:translate(-50%,-50%);background:#fff;color:#10244f;font-size:40px;font-weight:800;border-radius:30px;padding:18px 44px;white-space:nowrap;box-shadow:0 12px 40px #0008}

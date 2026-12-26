@@ -9,8 +9,10 @@ try{R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-perfor
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,.5,.1,2600);scene.fog=new T.Fog(0xffffff,120,1500);
 const sun=new T.DirectionalLight(0xffffff,2.6),hemi=new T.HemisphereLight(0xffffff,0xffffff,1.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:26,bottom:-14,near:1,far:120});sun.shadow.bias=-.0014;sun.shadow.normalBias=.11;scene.add(sun,sun.target,hemi);
-const fx=makeFX(R,scene,cam);let W=390,H=800,SAFE=0,sharp=2.6;
-function fit(){const r=$('phone').getBoundingClientRect();W=r.width||390;H=r.height||800;SAFE=max(0,parseFloat(getComputedStyle($('ride')).paddingTop)-14||0);R.setPixelRatio(min(sharp,devicePixelRatio||1));R.setSize(W,H,false);cam.aspect=W/H;cam.setViewOffset(W,H,0,26,W,H);fx.size()}
+const fx=makeFX(R,scene,cam);let W=390,H=800,SAFE=0;
+// 티비(TV)에는 1280x720으로 그리고 티비의 픽셀에 맞춘다
+const TV=window.TV,TVDOT=TV?max(1,min(2,TV.px/1280)):0,ROUGH=TV?1:1.5;let sharp=TV?TVDOT:2.6;
+function fit(){if(TV){W=1280;H=720;SAFE=-160}else{const r=$('phone').getBoundingClientRect();W=r.width||390;H=r.height||800;SAFE=max(0,parseFloat(getComputedStyle($('ride')).paddingTop)-14||0)}R.setPixelRatio(min(sharp,TV?TVDOT:devicePixelRatio||1));R.setSize(W,H,false);cam.aspect=W/H;cam.setViewOffset(W,H,0,26,W,H);fx.size()}
 addEventListener('resize',fit);
 
 /* ---------- 때 ---------- */
@@ -479,14 +481,14 @@ function shoot(dt){const d=S.d;let k=3.6;
  else if(S.mode==='party'){const a=sin(S.t*.35)*.45;e1.set(sin(a)*6.4,2.2,cos(a)*6.4);a1.set(0,C.R?1:.35,0);k=2}
  else{const back=S.mode==='finish'||(C.bounce&&(S.mode==='arrive'||S.d<takeoff()-4)),E=back?[.3,2.9,-6.7]:C.eye,A=back?C.bounce&&S.mode!=='finish'?[.2,.7,2.2]:[.2,C.R?.9:-.15,7]:C.aim,F=!back&&C.fy||[.42,.35];e1.set(E[0]+S.x*.15,E[1]+S.h*F[0]-S.charge*.2,E[2]+S.charge*.4);a1.set(A[0]+S.x*.15,A[1]+S.h*F[1],A[2]);k=C.bounce?S.jump?14:4:back?3:7;S.near=max(0,(S.near||0)-dt);if(!C.bounce&&!back&&S.jump&&S.jump.ten){const p=S.jump.t/S.jump.dur;if(C.flip){e1.set(E[0]*.82,1.9+S.h*.8,E[2]*.6+lerp(-1.6,1.6,p));a1.set(-.2,1.15+S.h*.95,.3)}else{e1.set(lerp(5.6,7.4,p),1.9+S.h*.85,lerp(-5.4,1.2,p));a1.set(.3,1.15+S.h*.97,.2)}k=7}else if(S.near)k=3.5}
  const r=S.snap?1:1-exp(-dt*k);S.snap=false;eye.lerp(e1,r);aim.lerp(a1,r);
- cam.position.copy(pos(d+eye.z,eye.x,S.g+eye.y));if(S.shake>0&&!still)cam.position.y-=sin(S.shake*30)*S.shake*.18;cam.lookAt(pos(d+aim.z,aim.x,S.g+aim.y));const f=62+(S.lit?0:0)+(S.jump?5:0)+(S.total>=TOTAL-5&&S.mode==='ride'?4:0);if(abs(cam.fov-f)>.05){cam.fov+=(f-cam.fov)*min(1,dt*5);cam.updateProjectionMatrix()}}
+ cam.position.copy(pos(d+eye.z,eye.x,S.g+eye.y));if(S.shake>0&&!still)cam.position.y-=sin(S.shake*30)*S.shake*.18;cam.lookAt(pos(d+aim.z,aim.x,S.g+aim.y));const f=(TV&&C.flip&&(S.mode==='ride'||S.mode==='arrive')?46:62)+(S.lit?0:0)+(S.jump?5:0)+(S.total>=TOTAL-5&&S.mode==='ride'?4:0);if(abs(cam.fov-f)>.05){cam.fov+=(f-cam.fov)*min(1,dt*5);cam.updateProjectionMatrix()}}
 const M4=new T.Matrix4(),tv=V(0,0,0),NIL=at(0,-999,0,0);
 function draw(dt=1/60){place(S.total);pose(dt);shoot(dt);const h=hero.root.position;sun.target.position.copy(pos(S.d+3,0,S.g));sun.position.copy(sun.target.position).addScaledVector(now.dir,60);if(now.dir.y<.35)sun.position.y+=18;sky.position.copy(cam.position);pano.position.set(cam.position.x,172+cam.position.y*.72,cam.position.z);skyU.t.value=waterU.t.value=S.t;
  gate.visible=S.d>D(TOTAL-1)-(C.R?C.gap*3:220);podium.visible=C.R?S.mode==='party':gate.visible;C.tick?.(dt);
  if(S.d>D(TOTAL-1)-(C.R?C.gap*4:90))crowd.forEach(o=>{o.spots.forEach((q,i)=>{if(q.r){tv.set(-C.R+cos(q.a)*q.r,lev(TOTAL)+1,-sin(q.a)*q.r);if(S.mode==='party'&&tv.distanceTo(cam.position)<7.5||S.lit>1.2&&tv.distanceTo(cam.position)<4)return o.setMatrixAt(i,NIL)}if(q.r)return o.setMatrixAt(i,at(-C.R+cos(q.a)*q.r,lev(TOTAL)+abs(sin(S.t*5+q.a*9))*.24,-sin(q.a)*q.r,1,1,1,0,q.a+PI/2));const[u,d,r,p]=q;o.setMatrixAt(i,mat4(u,d,base(d)+abs(sin(S.t*5+p))*.24,r))});o.instanceMatrix.needsUpdate=true;o.visible=true});else crowd.forEach(o=>o.visible=false);
  stands.forEach(s=>s.bob.position.y=abs(sin(S.t*3.2))*.05);if(S.cut)tape.forEach((m,i)=>{const q=i?1:-1;m.rotation.y=q*min(1.9,S.cut*5);m.rotation.z=q*min(1.1,S.cut*1.6)});
  const s=$('say');const v=V(h.x+.2,h.y+2.05,h.z).project(cam);s.hidden=S.sayT<=0||S.mode!=='ride'||!!(S.jump&&S.jump.ten)||(-v.y*.5+.5)*H<256+SAFE;if(!s.hidden){s.style.left=min(W-((-v.y*.5+.5)*H<H*.55?176:70),max(70,(v.x*.5+.5)*W+34))+'px';s.style.top=(-v.y*.5+.5)*H+'px'}
- const w=$('who');w.hidden=!RACE||S.mode!=='ride'||!rival.root.visible;if(!w.hidden){const p=rival.root.position,v=V(p.x,p.y+1.95,p.z).project(cam);w.hidden=v.z>1||abs(v.x)>1||S.gd>S.d+34||S.gd<S.d-2.5;w.style.left=(v.x*.5+.5)*W+'px';w.style.top=(-v.y*.5+.5)*H+'px'}
+ const w=$('who');w.hidden=!RACE||S.mode!=='ride'||!rival.root.visible;if(!w.hidden){const p=rival.root.position,v=V(p.x,p.y+1.95,p.z).project(cam);w.hidden=v.z>1||abs(v.x)>1||TV&&v.x>.55||S.gd>S.d+34||S.gd<S.d-2.5;w.style.left=(v.x*.5+.5)*W+'px';w.style.top=(-v.y*.5+.5)*H+'px'}
  fx.render()}
 
 /* ---------- 글자 ---------- */
@@ -554,6 +556,11 @@ $('start').onclick=()=>{if(!APP)return start();save();post({start:{course:COURSE
 $('skip').onclick=()=>APP?post({skip:true}):endRest();$('more').onclick=()=>APP?post({more:15}):more();$('minus').onclick=()=>APP?post({fix:-1}):minus();$('plus').onclick=()=>post({fix:1});$('close').onclick=()=>{save();post({close:true})};$('wcancel').onclick=()=>post({cancel:true});$('pausei').onclick=$('lpause').onclick=()=>{audio();S.paused=!S.paused;post({pause:S.paused});ui()};$('again').onclick=start;$('exit').onclick=home;$('quit').onclick=$('stop').onclick=ask;$('stay').onclick=stay;$('leave').onclick=stop;
 $('snd').onclick=$('sndp').onclick=()=>sound(true);$('sclose').onclick=()=>sound(false);$('sound').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;audio();const[k,v]=b.dataset.o.split(':');opt[k]=k==='rep'?v:+v;marksOpt();if(k==='rep')snd.rep(3)};
 addEventListener('keydown',e=>{if(e.code==='Escape'&&!$('ask').hidden)return stay();if((e.code==='Space'||e.code==='ArrowUp')&&e.target.tagName!=='BUTTON'){e.preventDefault();audio();squat()}});
+/* ---------- 티비와 리모컨 ---------- */
+// 티비에 띄우면 단추가 아이폰에 있다. 고른 것을 아이폰에 알리고, 아이폰에서 누른 것을 받는다.
+function remote(r){const c=()=>COURSES.indexOf(C);if(r.course>=0)show(r.course,LV);if(r.level>=0)show(c(),r.level);if(r.hero>=0)choose(r.hero);if(r.theme>=0)theme(r.theme);if(r.next>=0)pickNext(r.next);
+ if(r.rep){opt.rep=r.rep;snd.rep(1)}if(r.vol>=0){volume(r.vol);hear=true;clearTimeout(remote.t);remote.t=setTimeout(()=>hear=false,1200)}if(S.mode==='pick'||r.rep||r.vol>=0)save();if(r.start)$('start').onclick()}
+if(APP&&TV){document.querySelector('.hint').hidden=false;$('rest').classList.add('rest');let told='';setInterval(()=>{const menu={course:COURSES.indexOf(C),level:LV,hero:HERO,theme:THEME,next:S.next||0,vol:opt.vol,rep:opt.rep,grades:COURSES.map(c=>c.grade),levels:LEVELS.map(l=>l.name),people:KINDS.map(k=>k.name),themes:MOOD.map(m=>m.name),plan:$('plan').textContent,time:$('mins').textContent},t=JSON.stringify(menu);if(t!==told){told=t;post({menu})}},150)}
 /* ---------- 앱과 잇기 ---------- */
 function prefs(p){if(['mel','call','num','off'].includes(p.rep))opt.rep=p.rep;volume(p.vol>=0?p.vol:p.wind===0?0:50);if(MOOD[p.theme])theme(p.theme);if(heroes[p.hero])choose(p.hero);if(p.zones){p.zones.forEach((z,i)=>EDGE[i+1]=z);EDGE[0]=p.zones[0]-25;EDGE.length=5;for(let i=0;i<3;i++)ZONE[i][0]=p.zones[i+1]}if(COURSES[p.course]&&LEVELS[p.level])show(p.course,p.level)}
 // 센 개수(want)는 바로 보여 주고 소리 낸다. 주인공은 뛰던 것을 마치고 따라온다. 많이 밀렸으면 마지막 하나만 뛴다.
@@ -562,7 +569,7 @@ function chase(){if(S.mode!=='ride')return;const k=S.want-S.rep;S.queue=S.jump?m
 // 앱이 이미 다음 세트에 있으면 따라간다
 function leapTo(set,rep=0){if(set===S.set+1&&S.mode!=='finish'){S.rep=need();S.total=S.set*SIZE;S.jump=null;S.h=0;if(S.mode!=='rest'){S.d=stationD(S.set);S.g=base(S.d);S.mode='rest';S.next=THEME}S.want=0;endRest();S.want=0;return}
  if(S.mode!=='ride')S.mode='ride';jumpTo((set-1)*SIZE+rep);S.r=S.total;S.want=S.rep;S.tempo=[]}
-function sync(m){live=m;RACE=m.pace||0;const busy=m.phase==='connect'||m.phase==='ready';$('wait').hidden=!busy;$('lost').hidden=!m.lost||busy;
+function sync(m){live=m;RACE=m.pace||0;const busy=m.phase==='connect'||m.phase==='ready';$('wait').hidden=!busy;$('lost').hidden=!m.lost||busy;$('tvhold').hidden=!m.paused||busy||m.phase==='done';
  if(m.phase==='none'){if(S.mode!=='pick')home();return}
  if(busy){put2('wn',m.phase==='ready'?String(max(1,Math.ceil(m.left))):'');put2('wt',m.phase==='ready'?'곧 출발해요':'워치를 여는 중이에요\n워치를 차고 잠금을 풀어 주세요');if(S.mode==='pick'&&!S.early){S.early=1;setTimeout(()=>{if(S.mode==='pick'){show(m.course,m.level);load();R.compile(scene,cam)}},60)}return}
  if(S.mode==='pick'){if(m.phase==='done')return post({over:true});show(m.course,m.level);start();S.want=0;$('ask').hidden=$('sound').hidden=true}
@@ -590,9 +597,9 @@ if(APP){
 }
 fit();theme(0);home();recall();$('load').hidden=true;let was=0,frames=0,since=0;
 // 화면이 버거우면 구석 그늘을 먼저 끄고, 그다음 선명도를 한 단계씩 낮춘다
-function easeUp(t){if(S.mode==='pick'||S.paused||document.hidden||t-since>4000){frames=0;since=t;return}frames++;if(t-since>3000){if(frames/3<50){if(sharp>2.1){sharp=2.1;fit()}else if(fx.q>1)fx.q=1;else if(sharp>1.5){sharp-=.3;fit()}}frames=0;since=t}}
+function easeUp(t){if(S.mode==='pick'||S.paused||document.hidden||t-since>4000){frames=0;since=t;return}frames++;if(t-since>3000){if(frames/3<50){if(sharp>2.1){sharp=2.1;fit()}else if(fx.q>1)fx.q=1;else if(sharp>ROUGH){sharp=max(ROUGH,sharp-(TV?.2:.3));fit()}}frames=0;since=t}}
 
 function loop(ms){const dt=min(.05,(ms-was)/1000||.016);was=ms;if(S.mode!=='pick'){for(let l=dt;l>1e-4;l-=1/60)step(min(l,1/60));if(APP&&live.hr)S.hr=live.hr;draw(dt);board(dt);ui()}if(APP)air(ms);else ambience(dt);easeUp(ms);requestAnimationFrame(loop)}requestAnimationFrame(loop);
-window.run={sync,prefs,get live(){return live},hang,board,minus,opt,fx,recall,sound,ask,stay,stop,start,load,D,sets,pos,COURSES,cam,scene,squat,jumpTo,theme,choose,show,home,endRest,startRest,step,draw,ui,R,fit,get S(){return S},adv(t){for(let i=0;i<t*60;i++)step(1/60);for(let i=0;i<40;i++)draw(1/60);ui()}};
+window.run={remote,sync,prefs,get live(){return live},hang,board,minus,opt,fx,recall,sound,ask,stay,stop,start,load,D,sets,pos,COURSES,cam,scene,squat,jumpTo,theme,choose,show,home,endRest,startRest,step,draw,ui,R,fit,get S(){return S},adv(t){for(let i=0;i<t*60;i++)step(1/60);for(let i=0;i<40;i++)draw(1/60);ui()}};
 }
 window.webkit?.messageHandlers?.run?.postMessage({ready:true});

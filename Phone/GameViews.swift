@@ -104,9 +104,10 @@ struct GameLive: View {
 }
 
 /// 상대의 체력. 한 칸이 스쿼트 한 개다.
-private struct Health: View {
+struct Health: View {
     let left: Int
     let whole: Int
+    var height = px(16)
 
     var body: some View {
         let part = Double(left) / Double(max(whole, 1)), color = Color(part > 0.5 ? 0x4cd964 : part > 0.25 ? 0xffb02e : 0xff4f5e)
@@ -124,7 +125,7 @@ private struct Health: View {
             .stroke(.black.opacity(0.4), lineWidth: 1.5)
         }
         .clipShape(Capsule())
-        .frame(height: px(16))
+        .frame(height: height)
         .accessibilityElement()
         .accessibilityLabel("상대 체력")
         .accessibilityValue("\(whole) 중 \(left)")

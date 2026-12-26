@@ -8,7 +8,23 @@ final class WebGame: NSObject, ObservableObject {
     /// 화면이 할 일을 다 했다. 완료 화면으로 넘어가도 된다.
     @Published private(set) var isOver = false
     @Published private(set) var web: WKWebView?
+    /// 티비에 띄웠을 때 화면에서 고른 것. 아이폰 리모컨이 이것을 보여 준다.
+    @Published private(set) var menu: Menu?
     var onClose: () -> Void = {}
+
+    struct Menu: Decodable, Equatable {
+        var course, level, hero, theme, next, vol: Int
+        var rep: String
+        var grades, levels, people, themes: [String]
+        var plan, time: String
+    }
+
+    /// 리모컨에서 누른 것. 누른 것 하나만 채워 보낸다.
+    struct Pick: Encodable {
+        var course, level, hero, theme, next, vol: Int?
+        var rep: String?
+        var start: Bool?
+    }
 
     private(set) var journey = Journey.ski
     private let live: LiveWorkout
@@ -17,6 +33,8 @@ final class WebGame: NSObject, ObservableObject {
     private var timer: Timer?
     private var watching: Set<AnyCancellable> = []
     private var ended: Date?
+    /// 티비의 크기와 선명도. 아이폰에서 볼 때는 없다.
+    private var tv: (size: CGSize, scale: CGFloat)?
     /// 저절로 늘린 휴식. 한 번 쉴 때 두 번까지만 늘린다.
     private var extra = (set: 0, times: 0)
 
@@ -43,9 +61,16 @@ final class WebGame: NSObject, ObservableObject {
         let settings = WKWebViewConfiguration()
         settings.websiteDataStore = .nonPersistent()
         settings.userContentController.add(Messages(self), name: journey.program)
-        let web = WKWebView(frame: UIScreen.main.bounds, configuration: settings)
+        if let tv {
+            settings.userContentController.addUserScript(WKUserScript(
+                source: "window.TV={w:\(tv.size.width),h:\(tv.size.height),px:\(tv.size.width * tv.scale)}",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let web = WKWebView(frame: tv.map { CGRect(origin: .zero, size: $0.size) } ?? UIScreen.main.bounds, configuration: settings)
         web.navigationDelegate = self
         web.isOpaque = false
+        // 티비에 띄우면 화면 읽기는 리모컨만 읽는다.
+        web.accessibilityElementsHidden = tv != nil
         web.backgroundColor = UIColor(red: 0.04, green: 0.07, blue: 0.19, alpha: 1)
         web.scrollView.isScrollEnabled = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -64,9 +89,26 @@ final class WebGame: NSObject, ObservableObject {
         web.configuration.userContentController.removeAllScriptMessageHandlers()
         web.stopLoading()
         self.web = nil
+        menu = nil
         isLoaded = false
         if live.stage == .none { live.sounds.stop() }
     }
+
+    /// 화면을 티비나 아이폰으로 옮긴다. 가로와 세로는 그리는 법이 달라 새로 연다. 하던 개수는 앱이 알고 있다.
+    func move(to size: CGSize?, scale: CGFloat) {
+        tv = size.map { ($0, scale) }
+        guard web != nil else { return }
+        let wasOver = isOver, since = ended
+        close()
+        open(journey)
+        isOver = wasOver
+        ended = since
+    }
+
+    func pick(_ pick: Pick) { call("remote", pick) }
+
+    /// 마지막 장면을 더 보지 않고 완료 화면으로 간다.
+    func finish() { if live.stage == .done { isOver = true } }
 
     private func load() {
         isLoaded = false
@@ -165,6 +207,7 @@ final class WebGame: NSObject, ObservableObject {
         var fix: Int?
         var sound, data, play, say: String?
         var volume, wind: Double?
+        var menu: Menu?
     }
 
     fileprivate func receive(_ body: Any) {
@@ -180,6 +223,7 @@ final class WebGame: NSObject, ObservableObject {
             push()
         }
         if let prefs = message.prefs { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: journey.program) }
+        if let menu = message.menu { self.menu = menu }
         if let course = message.start, let plan = journey.plan(course, library.settings) {
             isOver = false
             ended = nil

@@ -21,12 +21,12 @@ extension Theme {
 
     private func skyBack(_ pen: Pen, _ q: Double, _ t: Double, _ climb: Double) {
         pen.stars(unit((q - 0.55) / 0.25), t, climb)
-        pen.fade(band(q, 0.42, 0.86, 0.12)) { pen in
+        pen.once(band(q, 0.42, 0.86, 0.12), shift: -20) { pen in
             let y = 250 + (q - 0.42) * 420
             pen.oval(300, y, 62, 62, Color(0xffe0b0, 0.22))
             pen.oval(300, y, 40, 40, Color(0xffd08a))
         }
-        pen.fade(unit((q - 0.7) / 0.12)) { pen in
+        pen.once(unit((q - 0.7) / 0.12)) { pen in
             pen.moon(38, 214 + 4 * sin(t * 0.7), 21)
             let y = 232 - 4 * sin(t * 0.6)
             pen.oval(314, y, 14, 14, Color(0xff9f7a))
@@ -34,7 +34,7 @@ extension Theme {
                 pen.stroke(Pen.ovalPath(0, 0, 24, 6.5).trimmedPath(from: 0, to: 0.54), 3, Color(0xffe2b8))
             }
         }
-        pen.fade(band(q, 0.08, 0.46, 0.08)) { pen in
+        pen.once(band(q, 0.08, 0.46, 0.08)) { pen in
             let y = 228 + 7 * sin(t * 0.8), x = 312 + 3 * sin(t * 0.5)
             pen.oval(x, y, 18, 20, Color(0xff6b4a))
             pen.oval(x, y, 10, 20, Color(0xffd84d))
@@ -43,7 +43,7 @@ extension Theme {
             pen.line([(x + 9, y + 17), (x + 4, y + 29)], 1.2, .white)
             pen.box(x - 5, y + 28, 10, 7, Color(0x8a5a3c))
         }
-        pen.fade(unit((0.3 - q) / 0.1) * 0.85) { pen in
+        pen.once(unit((0.3 - q) / 0.1) * 0.85) { pen in
             for (bx, y, o) in [(28.0, 206.0, 0.0), (52, 220, 1), (24, 232, 2)] {
                 let w = 4 + 3 * sin(t * 7 + o), x = bx + 8 * sin(t * 0.5 + o)
                 pen.stroke(Pen.shape((x - 8, y - w)) {
@@ -63,7 +63,7 @@ extension Theme {
 
     private func waterBack(_ pen: Pen, _ q: Double, _ t: Double, _ splash: Double) {
         pen.stars(0.7 * unit((0.6 - q) / 0.3), t, 0)
-        pen.fade(unit((0.8 - q) / 0.1)) { $0.moon(310, 212, 19) }
+        pen.once(unit((0.8 - q) / 0.1)) { $0.moon(310, 212, 19) }
         let level = 780 * (1 - (0.1 + 0.89 * q))
         func surface(_ x: Double, _ o: Double) -> Double {
             let slow = o > 0
@@ -106,18 +106,19 @@ extension Theme {
             ]
             for (i, f) in school.enumerated() {
                 let u = loop(t * f.1 + Double(i) * 151, 470) - 60
-                pen.fish(f.3 ? u : 352 - u, f.0 + 5 * sin(t + Double(i)), f.2, right: f.3, Color(f.4), Color(f.5), t)
+                let x = f.3 ? u : 352 - u
+                pen.passing(x) { $0.fish(x, f.0 + 5 * sin(t + Double(i)), f.2, right: f.3, Color(f.4), Color(f.5), t) }
             }
             pen.fade(unit((q - 0.62) / 0.14)) { pen in
-                let f = 0.5 * sin(t * 1.6)
-                pen.moved(422 - loop(t * 9, 520), 262 + 6 * sin(t * 0.8)) { pen in
+                let f = 0.5 * sin(t * 1.6), x = 422 - loop(t * 9, 520)
+                pen.passing(x) { $0.moved(x, 262 + 6 * sin(t * 0.8)) { pen in
                     pen.oval(-12, 9, 4, 11, Color(0x6fc48c), turn: 0.7 + f)
                     pen.oval(12, 9, 3.4, 9, Color(0x6fc48c), turn: -0.6 - f)
                     pen.oval(-24, -1, 6.5, 5, Color(0x7fd29a))
                     pen.oval(0, 0, 20, 12, Color(0x3f9d6a))
                     pen.oval(0, -2, 13, 7, Color(0x58b884))
                     pen.oval(-26, -2.5, 1.1, 1.1, Color(0x112233))
-                }
+                } }
             }
             for i in 0..<16 {
                 let n = Double(i), y = 800 - loop(t * Double(26 + i % 5 * 9) + n * 97, 820)
@@ -149,7 +150,7 @@ extension Theme {
 
     private func woodBack(_ pen: Pen, _ q: Double, _ t: Double, _ climb: Double) {
         pen.stars(unit((q - 0.68) / 0.2) * 0.9, t, climb)
-        pen.fade(unit((q - 0.72) / 0.12)) { $0.moon(38, 216, 20) }
+        pen.once(unit((q - 0.72) / 0.12)) { $0.moon(38, 216, 20) }
         let leaves: [Color] = (q < 0.42 ? [0x2f8a58, 0x1f6e48] : q < 0.76 ? [0xc98a35, 0x9a6a2c] : [0x17463c, 0x103630]).map { Color($0) }
         let trunk = Color(q < 0.42 ? 0x17402f : q < 0.76 ? 0x4a2c1c : 0x0a201e)
         for (x, w) in [(70.0, 16.0), (146, 10), (238, 12), (284, 18)] { pen.box(x - w / 2, 0, w, 800, trunk.opacity(0.32)) }
@@ -172,7 +173,7 @@ extension Theme {
                 }
             }
         }
-        pen.fade(band(q, -0.2, 0.44, 0.1)) { pen in
+        pen.once(band(q, -0.2, 0.44, 0.1)) { pen in
             for (bx, by, color, o) in [(300.0, 232.0, 0xffd84d as UInt32, 0.0), (52, 330, 0xff9ac0, 2)] {
                 let x = bx + 14 * sin(t * 0.6 + o), y = by + 9 * sin(t * 0.9 + o), w = 2 + 5 * abs(sin(t * 8 + o))
                 pen.oval(x - w, y - 2, w, 6, Color(color), turn: 0.3)
@@ -188,7 +189,7 @@ extension Theme {
                          5.5, 2.7, colors[i % 3], turn: t * 1.2 + n)
             }
         }
-        pen.fade(unit((q - 0.7) / 0.1)) { pen in
+        pen.once(unit((q - 0.7) / 0.1)) { pen in
             let x = 306.0, y = 236.0
             pen.line([(352, y + 17), (286, y + 14)], 6, trunk)
             pen.oval(x, y, 11, 14, Color(0x8a6748))
@@ -217,7 +218,7 @@ extension Theme {
                 }, Pen.fall([(0, Color(hex, 0)), (0.62, Color(hex, 0.53)), (1, Color(hex, 0))], y - 46, y + 46))
             }
         }
-        pen.fade(unit((0.62 - q) / 0.14)) { pen in
+        pen.once(unit((0.62 - q) / 0.14), shift: -20) { pen in
             let y = 236 + q * 190, r = 44.0
             pen.oval(300, y, 66, 66, Color(0xff8ab8, 0.2))
             var stripes = Path()
@@ -229,7 +230,8 @@ extension Theme {
         pen.buildings(300 + q * 190, 5, Color(q < 0.5 ? 0x5a2a86 : 0x251c66), [Color(0xffb8e6), Color(0xffd98a)], 0.8, count: 14)
         for (i, c) in [(186.0, 34.0, true, 0xff6fd0 as UInt32), (470, 26, false, 0x4ff0ff), (226, 22, false, 0xffe07a)].enumerated() {
             let u = loop(t * c.1 + Double(i) * 170, 480) - 60
-            pen.car(c.2 ? u : 352 - u, c.0 + 3 * sin(t + Double(i)), Color(c.3), right: c.2)
+            let x = c.2 ? u : 352 - u
+            pen.passing(x) { $0.car(x, c.0 + 3 * sin(t + Double(i)), Color(c.3), right: c.2) }
         }
         pen.buildings(392 + q * 330, 17, Color(q < 0.5 ? 0x2a1458 : 0x130c3c), [Color(0x4ff0ff), Color(0xff7ad6), Color(0xffe07a)], 1.15)
     }

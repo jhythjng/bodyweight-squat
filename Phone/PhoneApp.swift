@@ -5,6 +5,7 @@ struct PhoneApp: App {
     @StateObject private var library: Library
     @StateObject private var live: LiveWorkout
     @StateObject private var web: WebGame
+    @StateObject private var tv = TV()
 
     init() {
         let library = Library()
@@ -17,9 +18,11 @@ struct PhoneApp: App {
     var body: some Scene {
         WindowGroup {
             Themed { RootView() }
+                .onTV(tv) { TVView().environmentObject(library).environmentObject(live).environmentObject(web).environmentObject(tv) }
                 .environmentObject(library)
                 .environmentObject(live)
                 .environmentObject(web)
+                .environmentObject(tv)
                 .preferredColorScheme(.dark)
                 .tint(.white)
         }
@@ -27,7 +30,7 @@ struct PhoneApp: App {
 }
 
 /// 고른 테마를 손쉬운 사용 설정에 맞춰 화면 전체에 건넨다.
-private struct Themed<Content: View>: View {
+struct Themed<Content: View>: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.colorSchemeContrast) private var contrast
@@ -44,7 +47,7 @@ private struct Themed<Content: View>: View {
 
 enum Page: Hashable {
     case home, squat, game, programs, settings, stages, web(String)
-    case stats, level, medals, days(String), tuning
+    case stats, level, medals, days(String), tuning, tv
 
     /// 아래 탭 가운데 어디에 속하는지.
     var tab: Page {
@@ -52,7 +55,7 @@ enum Page: Hashable {
         case .stats, .level, .medals: return .home
         case .days: return .programs
         case .tuning: return .settings
-        case .web, .stages: return .game
+        case .web, .stages, .tv: return .game
         default: return self
         }
     }
@@ -65,6 +68,7 @@ struct RootView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @EnvironmentObject private var web: WebGame
+    @EnvironmentObject private var tv: TV
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var isStill
@@ -78,7 +82,9 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if isWeb {
+            if tv.isOn, isWeb || live.stage == .running {
+                theme.base.ignoresSafeArea()
+            } else if isWeb {
                 WebGameView(game: web).ignoresSafeArea()
             } else if isBattle {
                 BattleScene(theme: theme, battle: battle, level: library.records.level.number, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
@@ -89,22 +95,22 @@ struct RootView: View {
             }
             if isChoosing {
                 StagesView(page: $page).simultaneousGesture(swipeBack).accessibilityAction(.escape) { goBack() }
-            } else if !isWeb { VStack(spacing: 0) {
+            } else if !isWeb || tv.isOn { VStack(spacing: 0) {
                 content
                     .padding(.horizontal, px(20))
                     .padding(.top, px(12))
                     .padding(.bottom, px(12))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if live.stage == .none { TabBar(page: $page) }
+                if live.stage == .none, !isWeb { TabBar(page: $page) }
             } }
-            if isLive, !isBattle, !isWeb {
+            if isLive, !isBattle, !isWeb, !tv.isOn {
                 Climber(theme: theme, climb: climb, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             }
             if live.stage == .done, !isWeb, celebration != .zero {
                 Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
             }
             if live.undo != nil { undoBar }
-            if isAsking, live.stage == .running, !isWeb { EndSheet(isShown: $isAsking) }
+            if isAsking, live.stage == .running, !isWeb || tv.isOn { EndSheet(isShown: $isAsking) }
         }
         .foregroundStyle(.white)
         .background(theme.base.ignoresSafeArea())
@@ -115,9 +121,14 @@ struct RootView: View {
         .onPreferenceChange(CelebrationKey.self) { celebration = $0 }
         .onChange(of: scenePhase) { if scenePhase == .active { library.refresh() } }
         .onChange(of: live.stage) { old, new in
-            UIApplication.shared.isIdleTimerDisabled = library.settings.staysAwake && (new == .running || new == .connecting)
+            stayAwake()
             isAsking = false
             if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program || Journey.of(live.plan) != nil ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+        }
+        .onChange(of: tv.isOn) {
+            stayAwake()
+            isAsking = false
+            web.move(to: tv.size, scale: tv.scale)
         }
         .onChange(of: journey, initial: true) { if let journey { web.open(journey) } else { web.close() } }
         .onAppear { web.onClose = { page = cameFrom } }
@@ -133,6 +144,11 @@ struct RootView: View {
         #if targetEnvironment(simulator)
         .onAppear(perform: openForCheck)
         #endif
+    }
+
+    /// 티비에 띄운 동안 아이폰이 잠기면 티비도 꺼진다.
+    private func stayAwake() {
+        UIApplication.shared.isIdleTimerDisabled = tv.isOn || library.settings.staysAwake && (live.stage == .running || live.stage == .connecting)
     }
 
     /// 화면을 모두 쓰는 웹 게임. 코스를 고를 때부터 마지막 장면이 끝날 때까지다.
@@ -172,6 +188,7 @@ struct RootView: View {
         case .running:
             if let flow = live.flow {
                 switch flow.phase {
+                case .active where tv.isOn, .resting where tv.isOn: RemoteView(isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .active where isBattle, .resting where isBattle:
                     GameLive(battle: battle, isAsking: $isAsking).dynamicTypeSize(...DynamicTypeSize.xLarge)
                 case .ready: ReadyView()
@@ -180,6 +197,7 @@ struct RootView: View {
                 case .finished: ProgressView().tint(.white)
                 }
             }
+        case .done where isWeb: LastScene()
         case .done: OnePage { DoneView() }.sensoryFeedback(.success, trigger: live.stage == .done, condition: { $1 })
         case .none:
             OnePage { menu }
@@ -203,7 +221,9 @@ struct RootView: View {
 
     @ViewBuilder private var menu: some View {
         switch page {
-        case .web, .stages: EmptyView()
+        case .stages: EmptyView()
+        case .web: if let journey { RemotePick(journey: journey) { page = cameFrom } }
+        case .tv: TVGuide { page = .game }
         case .home: HomeView(page: $page)
         case .squat: SquatView()
         case .game: LobbyView(page: $page)
@@ -259,6 +279,7 @@ struct RootView: View {
         case "tuning": page = .tuning
         case "ski", "run": page = .web(defaults.string(forKey: "page")!)
         case "stages": page = .stages
+        case "tv": page = .tv
         case "level": page = .level
         case "medals": page = .medals
         case "days": page = .days("five")

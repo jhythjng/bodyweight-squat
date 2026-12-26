@@ -81,12 +81,15 @@ final class Climb {
         return (stage.maxY / z - 15, stage.midX / z, stage.width / z > 200)
     }
 
-    /// 뒤쪽 풍경과 발판.
-    func drawBack(_ pen: Pen, _ theme: Theme, width: Double) {
+    /// 먼 풍경. 티비에서는 앞쪽보다 작게 그린다.
+    func drawFar(_ pen: Pen, _ theme: Theme) { theme.back(pen, shown, time, camera, splash: splash) }
+
+    /// 뒤쪽 풍경과 발판. `wide`는 티비에서 좌우로 보이는 자리다. 티비에서는 먼 풍경과 글자 뒤 그늘을 부르는 쪽이 그린다.
+    func drawBack(_ pen: Pen, _ theme: Theme, width: Double, wide: ClosedRange<Double>? = nil) {
         let (floor, center, isWide) = layout(width), q = shown
-        theme.back(pen, q, time, camera, splash: splash)
+        if wide == nil { drawFar(pen, theme) }
         let ground = floor + camera * Self.height
-        if ground < 830 { theme.ground(pen, ground) }
+        if ground < 830 { if let wide { pen.tiled(wide) { theme.ground($0, ground) } } else { theme.ground(pen, ground) } }
         if !theme.floats {
             let first = max(1, Int(camera.rounded(.down)) - 3), last = Int(camera.rounded(.down)) + 4
             for n in stride(from: last, through: first, by: -1) {
@@ -97,6 +100,7 @@ final class Climb {
                            isWide ? 88 : 76, amount * (up < 0.6 ? 1 : 0.82), q, n)
             }
         }
+        guard wide == nil else { return }
         // 글자가 잘 읽히도록 위와 아래를 살짝 어둡게 한다.
         // 시간과 자유 운동은 글자가 풍경 위에 바로 놓이므로 더 넓게 어둡게 한다.
         let isBare = !isWide

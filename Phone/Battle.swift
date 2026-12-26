@@ -134,18 +134,23 @@ final class Battle {
         }
     }
 
-    func draw(_ outer: Pen, _ theme: Theme, width: Double) {
-        let z = width / Pen.width, floor = stage.maxY / z - 26, t = isStill ? 0 : time
+    /// `wide`는 티비에서 좌우로 보이는 자리다. 티비에서는 먼 풍경과 글자 뒤 그늘을 부르는 쪽이 그린다.
+    func draw(_ outer: Pen, _ theme: Theme, width: Double, wide: ClosedRange<Double>? = nil) {
+        let z = width / Pen.width, floor = stage.maxY / z - (wide == nil ? 26 : 0), t = isStill ? 0 : time
         guard stage.width > 0 else { return theme.back(outer, theme.battle, t, 0) }
         var pen = outer
         pen.g.translateBy(x: shake * sin(time * 71), y: shake * 0.6 * cos(time * 83))
-        theme.back(pen, theme.battle, t, t * 0.1)
-        theme.arena(pen, floor + 4, t)
-        // 글자가 놓이는 위와 아래를 어둡게 한다.
-        pen.fill(Path(CGRect(x: -10, y: -10, width: 372, height: 420)), Pen.fall([
-            (0, theme.base.opacity(0.82)), (0.6, theme.base.opacity(0.55)), (1, theme.base.opacity(0))], 0, 400))
-        pen.fill(Path(CGRect(x: -10, y: floor + 14, width: 372, height: 800)), Pen.fall([
-            (0, theme.base.opacity(0)), (0.12, theme.base.opacity(0.7)), (1, theme.base.opacity(0.92))], floor + 14, 780))
+        if let wide {
+            pen.tiled(wide) { theme.arena($0, floor + 4, t) }
+        } else {
+            theme.back(pen, theme.battle, t, t * 0.1)
+            theme.arena(pen, floor + 4, t)
+            // 글자가 놓이는 위와 아래를 어둡게 한다.
+            pen.fill(Path(CGRect(x: -10, y: -10, width: 372, height: 420)), Pen.fall([
+                (0, theme.base.opacity(0.82)), (0.6, theme.base.opacity(0.55)), (1, theme.base.opacity(0))], 0, 400))
+            pen.fill(Path(CGRect(x: -10, y: floor + 14, width: 372, height: 800)), Pen.fall([
+                (0, theme.base.opacity(0)), (0.12, theme.base.opacity(0.7)), (1, theme.base.opacity(0.92))], floor + 14, 780))
+        }
         pen.g.translateBy(x: 0, y: floor)
         foe(pen, theme, t)
         hero(pen, theme, t)
@@ -167,7 +172,7 @@ final class Battle {
                 $0.g.draw(Text("콤보 \(combo)").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(theme.accent), at: .zero)
             }
         }
-        if flash > 0 { outer.fill(Path(CGRect(x: 0, y: 0, width: 352, height: 800)), .white.opacity(flash * 0.45)) }
+        if flash > 0 { outer.fill(Path(CGRect(x: -400, y: -400, width: 1200, height: 1600)), .white.opacity(flash * 0.45)) }
     }
 
     private func foe(_ pen: Pen, _ theme: Theme, _ t: Double) {
@@ -246,7 +251,12 @@ extension Theme {
 
     /// 화산. 게임에만 나온다.
     func fireBack(_ pen: Pen, _ t: Double) {
-        pen.oval(176, 330, 190, 150, Color(0xff6a2b, 0.18))
+        if pen.isTiled {
+            // 이어 붙인 자리에서 둥근 빛이 끊겨 보이지 않게 고르게 번지게 한다.
+            pen.fill(Path(CGRect(x: 0, y: 160, width: 352, height: 340)), Pen.fall([(0, Color(0xff6a2b, 0)), (0.6, Color(0xff6a2b, 0.2)), (1, Color(0xff6a2b, 0))], 160, 500))
+        } else {
+            pen.oval(176, 330, 190, 150, Color(0xff6a2b, 0.18))
+        }
         pen.fill(Pen.shape((-20, 640)) {
             $0.addLines([CGPoint(x: -20, y: 640), CGPoint(x: 126, y: 306), CGPoint(x: 150, y: 318), CGPoint(x: 176, y: 308), CGPoint(x: 204, y: 318), CGPoint(x: 226, y: 304), CGPoint(x: 372, y: 640)])
         }, Pen.fall([(0, Color(0x5a2430)), (1, Color(0x2a1018))], 304, 640))
