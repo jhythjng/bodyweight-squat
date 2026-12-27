@@ -3,7 +3,7 @@ import SwiftUI
 /// 게임 탭에 놓이는 게임 하나. 새 게임은 `LobbyView.games`에 하나 더하면 자리가 잡힌다.
 /// 모든 게임은 다섯 단계로 나뉘고, 같은 자리에 이름과 다음 목표, 진행 막대를 보여 준다.
 struct GameEntry: Identifiable {
-    enum Picture { case ski, run, monster }
+    enum Picture { case ski, run, monster, sky }
 
     var id: String
     var name: String
@@ -52,6 +52,7 @@ struct LobbyView: View {
                       },
                       next: isAll ? nil : "\(stage.isBoss ? "\(stage.world.name) 대장" : stage.name) \(stage.reps)개", page: .stages, picture: .monster),
             entry(.run, "장애물 달리기", unit: "코스", .run, records),
+            entry(.sky, "하늘 주먹", unit: "풍경", .sky, records),
         ]
         #if targetEnvironment(simulator)
         // 화면 검사용: -games 9 처럼 게임이 늘었을 때를 본다.
@@ -67,11 +68,11 @@ struct LobbyView: View {
 
     private static func entry(_ journey: Journey, _ name: String, unit: String, _ picture: GameEntry.Picture, _ records: Records) -> GameEntry {
         GameEntry(id: journey.program, name: name, unit: unit, parts: journey.names.indices.map { records.courses(journey).contains($0) ? 1 : 0 },
-                  next: records.nextCourse(journey).map { "\(journey.names[$0]) \(journey.reps[$0])개" }, page: .web(journey.program), picture: picture)
+                  next: records.nextCourse(journey).map { i in journey.names[i] + (journey.reps.indices.contains(i) ? " \(journey.reps[i])개" : "") }, page: .web(journey.program), picture: picture)
     }
 
     private var lastPlayed: String? {
-        library.workouts.filter { $0.plan?.step?.program == Game.program || Journey.of($0.plan) != nil }.max { $0.start < $1.start }?.plan?.step?.program
+        library.workouts.filter { $0.plan?.step?.program == Game.program || Journey.of($0.plan)?.isGame == true }.max { $0.start < $1.start }?.plan?.step?.program
     }
 
     /// 레벨은 모든 게임이 함께 쌓으므로 맨 위에 하나만 둔다.
@@ -132,7 +133,7 @@ struct LobbyView: View {
                             ForEach(Array(stride(from: 0, to: sheets[i].count, by: 2)), id: \.self) { row in
                                 HStack(spacing: px(10)) {
                                     ForEach(sheets[i][row..<min(row + 2, sheets[i].count)]) {
-                                        Tile(game: $0, isNew: $0.id == newest && $0.parts.allSatisfy { $0 == 0 }, level: level, page: $page)
+                                        Tile(game: $0, isWide: row + 1 == sheets[i].count, isNew: $0.id == newest && $0.parts.allSatisfy { $0 == 0 }, level: level, page: $page)
                                     }
                                 }
                             }
@@ -218,6 +219,8 @@ private struct Poster: View {
 private struct Tile: View {
     @Environment(\.theme) private var theme
     let game: GameEntry
+    /// 줄에 혼자 놓여 그림이 옆으로 길다.
+    let isWide: Bool
     let isNew: Bool
     let level: Int
     @Binding var page: Page
@@ -225,7 +228,7 @@ private struct Tile: View {
     var body: some View {
         Button { page = game.page } label: {
             VStack(alignment: .leading, spacing: 0) {
-                GamePicture(picture: game.picture, level: level)
+                GamePicture(picture: game.picture, level: level, place: isWide ? .center : .top)
                     .frame(height: px(80))
                     .overlay(alignment: .topTrailing) { if isNew { Tag(text: "새 게임", isBright: true).padding(px(9)) } }
                 VStack(alignment: .leading, spacing: 0) {
@@ -264,17 +267,20 @@ private struct Tag: View {
 struct GamePicture: View {
     let picture: GameEntry.Picture
     let level: Int
+    /// 자리가 좁을 때 남길 쪽.
+    var place = Alignment.top
 
     var body: some View {
         switch picture {
-        case .ski: photo("SkiPoster")
-        case .run: photo("RunPoster")
+        case .ski: photo("SkiPoster", place)
+        case .run: photo("RunPoster", place)
+        case .sky: photo("SkyPoster", .center)
         case .monster: DuelPicture(stage: Game.stages[0], level: level)
         }
     }
 
-    private func photo(_ name: String) -> some View {
-        Color.clear.overlay(alignment: .top) { Image(name).resizable().scaledToFill() }.clipped().accessibilityHidden(true)
+    private func photo(_ name: String, _ place: Alignment) -> some View {
+        Color.clear.overlay(alignment: place) { Image(name).resizable().scaledToFill() }.clipped().accessibilityHidden(true)
     }
 }
 

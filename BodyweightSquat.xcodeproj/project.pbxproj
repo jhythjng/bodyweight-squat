@@ -30,6 +30,8 @@
 		ACF62E4BF0C7C833CA84FDFB /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02B89137612C4A2D6A608B /* Settings.swift */; };
 		BCC8637091D711D842031132 /* SquatCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */; };
 		C8DAF0BC4C530CA0F74F46C2 /* SquatCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */; };
+		5C1A00000000000000000045 /* PressCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000044 /* PressCounter.swift */; };
+		5C1A00000000000000000046 /* PressCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000044 /* PressCounter.swift */; };
 		C91D73172D7AF5F48FEBB3F1 /* Trainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3093FF904B4B58D4FA6A3BC6 /* Trainer.swift */; };
 		DE1022369C9E3CEBC1641504 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */; };
 		E370EA4A2CFABE1FF3B7D7C2 /* SquatWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0E6098C285400E37BFBC752A /* SquatWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -71,6 +73,8 @@
 		5C1A00000000000000000031 /* TV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000030 /* TV.swift */; };
 		5C1A00000000000000000009 /* Ski in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000004 /* Ski */; };
 		5C1A0000000000000000000D /* Run in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A0000000000000000000C /* Run */; };
+		5C1A00000000000000000043 /* Press in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000042 /* Press */; };
+		5C1A00000000000000000041 /* Sky in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000040 /* Sky */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -119,6 +123,7 @@
 		BB7AF99D859B17BAB7EDB112 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C661602CCD30DDA112405BCA /* WatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
 		CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SquatCounter.swift; sourceTree = "<group>"; };
+		5C1A00000000000000000044 /* PressCounter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PressCounter.swift; sourceTree = "<group>"; };
 		E9A479B9A7A9830E75A7F68A /* Watch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Watch.entitlements; sourceTree = "<group>"; };
 		991B2463528EA1F52DC2155E /* Plan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		7F2FAD2638652B27F40F069C /* Live.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Live.swift; sourceTree = "<group>"; };
@@ -154,6 +159,8 @@
 		5C1A00000000000000000030 /* TV.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TV.swift; sourceTree = "<group>"; };
 		5C1A00000000000000000004 /* Ski */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Ski; sourceTree = "<group>"; };
 		5C1A0000000000000000000C /* Run */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Run; sourceTree = "<group>"; };
+		5C1A00000000000000000042 /* Press */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Press; sourceTree = "<group>"; };
+		5C1A00000000000000000040 /* Sky */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sky; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -202,6 +209,7 @@
 				40752FA14BB5E4C5561E6A70 /* FakeSquats.swift */,
 				7C02B89137612C4A2D6A608B /* Settings.swift */,
 				CD1E61E9BD9CE033685D8FC5 /* SquatCounter.swift */,
+				5C1A00000000000000000044 /* PressCounter.swift */,
 				597CA2D0AAD9567EF3EC566D /* Workout.swift */,
 				246AFC39401BE23C11C2B740 /* WorkoutFlow.swift */,
 				99A3A0094724B3C8B8366A21 /* WorkoutStore.swift */,
@@ -246,6 +254,8 @@
 				5C1A00000000000000000030 /* TV.swift */,
 				5C1A00000000000000000004 /* Ski */,
 				5C1A0000000000000000000C /* Run */,
+				5C1A00000000000000000042 /* Press */,
+				5C1A00000000000000000040 /* Sky */,
 			);
 			name = Phone;
 			path = Phone;
@@ -357,6 +367,8 @@
 				1088D572FA6977078CB3B005 /* Assets.xcassets in Resources */,
 				5C1A00000000000000000009 /* Ski in Resources */,
 				5C1A0000000000000000000D /* Run in Resources */,
+				5C1A00000000000000000043 /* Press in Resources */,
+				5C1A00000000000000000041 /* Sky in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -383,6 +395,7 @@
 				A88F69AEB5904BB01A7EAD31 /* FakeSquats.swift in Sources */,
 				EC5CB5DCAC37B3794522ED01 /* Settings.swift in Sources */,
 				C8DAF0BC4C530CA0F74F46C2 /* SquatCounter.swift in Sources */,
+				5C1A00000000000000000045 /* PressCounter.swift in Sources */,
 				7A1413600B337920CE36A2D0 /* Workout.swift in Sources */,
 				5B4B1A43ACBEBDDAA61DDCF8 /* WorkoutFlow.swift in Sources */,
 				DE1022369C9E3CEBC1641504 /* WorkoutStore.swift in Sources */,
@@ -434,6 +447,7 @@
 				7012BE1DAD5CA3712780182B /* FakeSquats.swift in Sources */,
 				ACF62E4BF0C7C833CA84FDFB /* Settings.swift in Sources */,
 				BCC8637091D711D842031132 /* SquatCounter.swift in Sources */,
+				5C1A00000000000000000046 /* PressCounter.swift in Sources */,
 				E5A3910AE842562DED04D91C /* Workout.swift in Sources */,
 				4003515F78166E9C3F9723C3 /* WorkoutFlow.swift in Sources */,
 				ED363DD2E635A108E60C8265 /* WorkoutStore.swift in Sources */,

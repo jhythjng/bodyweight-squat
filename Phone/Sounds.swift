@@ -34,6 +34,9 @@ final class Sounds {
     private let melodies = (0..<2).map { _ in AVAudioPlayerNode() }
     private let effects = (0..<5).map { _ in AVAudioPlayerNode() }
     private let wind = AVAudioPlayerNode()
+    /// 웹 게임이 깔아 두는 가락. 끝과 처음이 이어지게 만들어 온다.
+    private let band = AVAudioPlayerNode()
+    private var song: String?
     private var turn = 0
     /// 재생기마다 지금 내는 소리의 원래 크기. 막대를 움직이면 나고 있는 소리도 바로 바뀐다.
     private var playing: [ObjectIdentifier: Float] = [:]
@@ -49,11 +52,12 @@ final class Sounds {
         win = makeWin()
         beep = make([(880, 0, 0.18, 0.24)])
         horn = make([(1318.5, 0, 0.55, 0.28), (1760, 0, 0.55, 0.12)])
-        for node in [wind, thread] + melodies + effects {
+        for node in [wind, band, thread] + melodies + effects {
             engine.attach(node)
             engine.connect(node, to: engine.mainMixerNode, format: format)
         }
         wind.volume = 0
+        band.volume = 0
         volumes.onChange = { [weak self] in self?.mix() }
         mix()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -92,6 +96,7 @@ final class Sounds {
         try? engine.start()
         guard engine.isRunning else { return }
         wind.stop()
+        band.stop()
         thread.stop()
         if let murmur {
             thread.scheduleBuffer(murmur, at: nil, options: .loops)
@@ -157,6 +162,11 @@ final class Sounds {
         for (kind, nodes) in [(Volumes.Kind.melody, melodies), (.effect, effects)] {
             for node in nodes { node.volume = (playing[ObjectIdentifier(node)] ?? 1) * volumes.gain(kind) }
         }
+        band.volume = volumes.gain(.melody)
+        if let song, isOn, engine.isRunning, !band.isPlaying, let sound = learned[song] {
+            band.scheduleBuffer(sound, at: nil, options: [.loops, .interrupts])
+            band.play()
+        }
         let level = max(breeze, sample)
         wind.volume = Float(min(1, level)) * min(3, volumes.gain(.wind))
         guard level > 0, isOn, engine.isRunning, !wind.isPlaying, let sound = learned["wind"] ?? hush else { return }
@@ -202,6 +212,7 @@ final class Sounds {
         place = nil
         breeze = 0
         sample = 0
+        hum(nil)
         mix()
         if !isOnTV { close() }
     }
@@ -211,7 +222,7 @@ final class Sounds {
         // 마지막 소리가 끝난 뒤에 끈다.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             guard let self, !self.isOn else { return }
-            for node in [self.wind, self.thread] + self.melodies + self.effects { node.stop() }
+            for node in [self.wind, self.band, self.thread] + self.melodies + self.effects { node.stop() }
             self.engine.stop()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -339,6 +350,15 @@ final class Sounds {
     /// 바람이나 물결 같은 둘레 소리의 크기. 0부터 1까지.
     func blow(_ level: Double) {
         breeze = max(0, min(1, level))
+        mix()
+    }
+
+    /// 가락을 바꾼다. 듣던 음악이 있으면 겹치지 않게 깔지 않는다.
+    func hum(_ key: String?) {
+        let next = AVAudioSession.sharedInstance().isOtherAudioPlaying ? nil : key
+        guard next != song || next != nil && !band.isPlaying else { return }
+        song = next
+        band.stop()
         mix()
     }
 

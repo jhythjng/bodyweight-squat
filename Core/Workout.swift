@@ -30,8 +30,13 @@ struct Workout: Codable, Equatable, Identifiable {
 
     var title: String { plan?.title ?? "개수 운동" }
 
-    /// 재지 못했으면 한 개에 0.35kcal로 어림잡는다.
-    var energy: Double { calories ?? Double(reps) * 0.35 }
+    /// 재지 못했으면 스쿼트 한 개에 0.35kcal, 덤벨 한 개에 0.5kcal로 어림잡는다.
+    var energy: Double { calories ?? Double(reps) * (isSquat ? 0.35 : 0.5) }
+
+    var isSquat: Bool { plan?.move == nil }
+
+    /// 덤벨로 들어 올린 무게(kg). 두 손을 더한다.
+    var lifted: Double? { plan?.kg.map { $0 * 2 * Double(reps) } }
 
     /// 프로그램 단계를 통과했는지. 개수 운동은 고친 개수로 다시 본다.
     var passes: Bool {

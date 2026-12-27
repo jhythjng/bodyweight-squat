@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>컬 앤 아놀드 프레스</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+:root{color-scheme:dark;--quiet:#c3d2ef;--card:rgba(16,35,74,.9);--ctl:#2a4580;--go:#ffc34d;--ink:#241500}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;background:#0a1330;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#phone{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;max-height:900px;margin:0 auto;overflow:hidden;background:linear-gradient(#16377c,#3f74bd 46%,#1a2f63 72%,#0c1a3c)}
+@media(min-height:920px){#phone{margin-top:calc((100vh - 900px)/2);border-radius:36px}}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.s{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(16px + env(safe-area-inset-bottom,0px));pointer-events:none;font-variant-numeric:tabular-nums}
+.s button,.card{pointer-events:auto}.stage{flex:1}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:18px;min-height:48px;background:var(--ctl);font-weight:700;padding:0 10px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:active{transform:scale(.97)}
+.go{background:var(--go);color:var(--ink);min-height:56px;font-size:19px}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.02em}h2{font-size:26px;line-height:1.2}p{color:var(--quiet)}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.row>.fix{flex:none}
+.card{background:var(--card);border-radius:24px;padding:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}.seg button{background:var(--ctl);line-height:1.2;font-size:15px;padding:6px 4px}.seg button small{display:block;font-size:13px;font-weight:500;color:var(--quiet)}
+.seg button[aria-pressed=true]{background:#fff;color:#10244f}.seg button[aria-pressed=true] small{color:#3b5284}
+.steps button{position:relative;overflow:hidden;background:rgba(12,27,62,.86);font-size:14px;min-height:52px;border-radius:14px}.steps button[aria-current=step]{background:#fff;color:#10244f}
+.round{width:52px;height:52px;min-height:0;border-radius:50%;padding:0;font-size:26px;display:grid;place-items:center}
+.kg{font-size:36px;font-weight:700;line-height:1;text-align:center}.kg small{font-size:17px;font-weight:600}
+.num{font-size:112px;font-weight:700;line-height:.9;letter-spacing:-.04em}.num small{font-size:24px;letter-spacing:0;color:var(--quiet);font-weight:600}
+.cue{font-size:25px;font-weight:800;line-height:1.2}.warn{color:#ffd257}
+.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--go);border-radius:9px}
+.chips{display:flex;gap:6px}.chips i{flex:1;height:7px;border-radius:9px;background:rgba(255,255,255,.22)}.chips i.on{background:var(--go)}.chips i.now{background:#fff}
+.heart{font-size:32px;font-weight:700;line-height:1}.heart svg{width:24px;fill:#4cd964;vertical-align:-2px;margin-right:6px}
+.try{border:1.5px dashed rgba(255,255,255,.4);border-radius:20px;padding:8px 10px;background:rgba(9,20,48,.62);pointer-events:auto}.try p{font-size:13px;margin-bottom:6px}.try button{min-height:44px;font-size:15px;background:#223a6e}.try button[aria-pressed=true]{background:#fff;color:#10244f}
+#live{background:linear-gradient(transparent 60%,rgba(10,19,48,.88) 76%)}
+.time{font-size:84px;font-weight:700;line-height:1;letter-spacing:-.03em}
+dl{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:4px}dt{font-size:13px;color:var(--quiet)}dd{font-size:26px;font-weight:700}dl div{display:flex;flex-direction:column-reverse}
+.stop{background:#5c1a22}.ico{width:22px;height:22px;fill:currentColor;display:block;margin:auto}
+.top{padding:calc(16px + env(safe-area-inset-top,0px)) 18px 16px;margin:calc(-14px - env(safe-area-inset-top,0px)) -18px 0;background:linear-gradient(rgba(9,22,56,.72),rgba(9,22,56,0))}
+#nogl{position:absolute;inset:40% 24px auto;text-align:center}
+.ic{width:48px;height:48px;min-height:0;border-radius:16px;padding:0;background:#10244f;display:grid;place-items:center}.ic svg{width:22px;height:22px}#pick h1{font-size:25px}
+.veil{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(4,12,36,.76)}
+#wait strong{font-size:120px;line-height:1}#wait strong:empty{display:none}#wait p{color:#fff;font-size:20px;font-weight:700;line-height:1.5;white-space:pre-line}#wait button{font-size:18px;min-height:56px;padding:0 32px}
+#sure .card{display:grid;gap:14px;width:100%;padding:22px;background:#10244f}#sure button{min-height:56px;font-size:18px}
+#lost,#tvhold{position:absolute;z-index:4;left:50%;top:30%;transform:translateX(-50%);background:#fff;color:#10244f;font-weight:800;border-radius:14px;padding:9px 14px;white-space:nowrap}
+.tvonly,#tvhold,#stage{display:none}#load{position:absolute;inset:0}
+/* 티비: 1280x720으로 그리고 통째로 늘린다. 단추는 아이폰 리모컨에 있다 */
+#tv #phone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.25);width:1280px;height:720px;max-width:none;max-height:none;margin:0;border-radius:0}
+#tv .s{padding:44px 60px;width:640px;gap:18px;background:none;align-items:flex-start}#tv button,#tv .steps{display:none}#tv .top{background:none;padding:0;margin:0;width:100%}#tv .top>.row{justify-content:space-between}
+#tv #pick h1{font-size:50px;white-space:nowrap}#tv .top p{font-size:28px}#tv #palm,#tv #tip{font-size:28px;text-align:left!important}#tv .stage{flex:1}#tv #pick .card{width:520px;padding:26px 30px;border-radius:28px;text-align:left}#tv #pick .card .row>div{text-align:left!important}#tv #level{display:none}#tv .kg{font-size:64px;text-align:left}#tv .kg small{font-size:30px}#tv .tvonly{display:block;font-size:26px;color:#ffc34d;font-weight:800;line-height:1.5;white-space:pre-line}
+#tv #where{font-size:28px}#tv .heart{font-size:44px}#tv .heart svg{width:36px}#tv .chips{width:420px}#tv .chips i{height:9px}#tv .num{font-size:250px;margin-left:-8px}#tv .num small{font-size:36px}#tv #live>div:nth-last-child(3){text-align:left!important}#tv .cue{font-size:44px}#tv #palm2{font-size:28px}#tv #live .bar{width:520px;height:12px}
+#tv h2{font-size:44px}#tv #rest>div{text-align:left!important}#tv .time{font-size:200px;margin-left:-6px}#tv #breath{font-size:32px}#tv #rest .card{width:560px;padding:20px 28px;border-radius:26px}#tv #rest .card p{font-size:24px}#tv #askc{display:none}
+#tv #wait strong{font-size:300px}#tv #wait p{font-size:36px}#tv #lost{left:auto;right:60px;top:auto;bottom:44px;transform:none;font-size:24px;padding:12px 22px}#tv #tvhold:not([hidden]){display:block;font-size:40px;border-radius:30px;padding:18px 44px}
+</style>
+</head>
+<body>
+<script>/* 티비에 띄울 때 앱이 window.TV에 화면 크기(w, h)와 가로 픽셀(px)을 넣어 준다 */if(window.TV){document.body.id='tv';document.querySelector('meta[name=viewport]').content='width='+Math.max(1600,Math.ceil(900*TV.w/TV.h))+',user-scalable=no'}</script>
+<main id="phone">
+<canvas id="c" aria-label="덤벨을 들고 동작을 보여 주는 사람. 옆으로 밀면 돌려 볼 수 있습니다"></canvas>
+<p id="nogl" hidden>이 기기에서는 입체 그림을 그릴 수 없어요.</p>
+
+<section class="s" id="pick">
+  <div class="top row"><button class="ic fix" id="close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><div><h1>컬 앤 아놀드 프레스</h1><p>이두와 어깨를 한 동작으로</p></div></div>
+  <div class="row"><p id="palm" style="color:#fff;font-weight:700"></p>
+    <div class="seg fix" id="view" style="width:150px"><button data-v="0.3">앞</button><button data-v="1.35">옆</button></div></div>
+  <div class="stage"></div>
+  <p id="tip" style="color:#fff;text-align:center;font-weight:600;min-height:23px"></p>
+  <div class="seg steps" id="steps"></div>
+  <div class="card" style="display:grid;gap:12px">
+    <div class="row"><button class="round fix" id="less" aria-label="한 칸 가볍게">−</button>
+      <div style="text-align:center"><div class="kg"><small>한 손 </small><span id="kg"></span><small>kg</small></div><button id="step" style="min-height:44px;background:none;color:var(--quiet);font-weight:600;font-size:15px;margin:-2px 0 -10px"></button></div>
+      <button class="round fix" id="heavy" aria-label="한 칸 무겁게">+</button></div>
+    <div class="seg" id="level"></div>
+    <p id="plan" class="tvonly"></p><div class="row"><button id="find">무게 찾기</button><button class="go" id="start">시작</button></div>
+  </div>
+</section>
+
+<section class="s" id="live" hidden>
+  <div class="top"><div class="row"><b id="where"></b><span class="heart fix"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 22C5 16 0 12 0 6.500 0 2.500 3 0 6.500 0 9 0 11 1.300 12 3.300 13 1.300 15 0 17.500 0 21 0 24 2.500 24 6.500 24 12 19 16 12 22z"/></svg><span id="hr">–</span></span><button class="ic fix" id="snd" aria-label="소리 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="M16 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button></div>
+  <div class="chips" id="chips" style="margin-top:10px"></div></div>
+  <div class="num"><span id="n">0</span><small id="goal"></small></div>
+  <div class="stage"></div>
+  <div style="text-align:center"><div class="cue" id="cue"></div><p id="palm2" style="color:#fff"></p></div>
+  <div class="bar"><i id="part"></i></div>
+  <div class="row"><button class="stop fix" data-stop style="width:64px;min-height:56px" aria-label="끝내기"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button><button class="go" id="pause" style="background:#fff;color:#10244f">일시정지</button></div>
+</section>
+
+<section class="s" id="rest" hidden>
+  <div class="top"><h2 id="rt"></h2><p id="rs"></p></div>
+  <div style="text-align:center"><div class="time" id="left"></div><p id="breath" style="color:#fff;font-weight:600"></p></div>
+  <div class="stage"></div>
+  <div class="card row"><span class="heart fix"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 22C5 16 0 12 0 6.500 0 2.500 3 0 6.500 0 9 0 11 1.300 12 3.300 13 1.300 15 0 17.500 0 21 0 24 2.500 24 6.500 24 12 19 16 12 22z"/></svg><span id="rhr">–</span></span><p id="tipr" style="color:#fff"></p></div>
+  <div class="card" id="askc"><b>몇 개 더 할 수 있었나요?</b><div class="seg" id="feel" style="margin:10px 0"></div><p id="said" style="min-height:45px"></p></div>
+  <div class="row acts"><button class="stop fix" data-stop style="width:64px;min-height:56px" aria-label="끝내기"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button><button class="fix" id="more" style="min-height:56px;padding:0 16px">15초 더</button><button class="go" id="next">바로 시작</button></div>
+</section>
+
+<div class="veil" id="sure" hidden role="dialog" aria-modal="true" aria-label="운동 끝내기"><div class="card"><h2>여기서 끝낼까요?</h2><p id="surep"></p><div class="row"><button id="stay">계속하기</button><button class="stop" id="leave" style="min-height:56px">끝내기</button></div></div></div>
+<div class="veil" id="wait" role="status" hidden><strong id="wn"></strong><p id="wt"></p><button id="wcancel">그만두기</button></div>
+<div id="tvhold" role="status" hidden>잠시 멈췄어요</div><div id="lost" role="status" hidden>워치 소식을 기다리는 중이에요</div>
+</main>
+<script src="../Ski/three.min.js"></script><script src="../Ski/tune.js"></script><script src="game.js"></script>
+</body>
+</html>

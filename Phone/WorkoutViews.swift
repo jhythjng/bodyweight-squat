@@ -255,12 +255,25 @@ struct RestView: View {
     }
 }
 
+extension Workout {
+    /// 덤벨 무게 찾기. 세트마다 무게가 달라 들어 올린 무게를 더하지 않는다.
+    var isFinding: Bool { Journey.press.course(plan) == 1 }
+
+    var pressed: String {
+        guard !isFinding, let kg = plan?.kg, let lifted else { return title }
+        return "한 손 \(kg.formatted())kg, 모두 \(grouped(Int(lifted.rounded())))kg을 들었습니다"
+    }
+}
+
 struct DoneView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var selected: Int?
+    @State private var feel: Int?
+    /// 무게 찾기에서 마지막으로 든 무게.
+    @State private var base: Double?
     @State private var shown = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -269,14 +282,14 @@ struct DoneView: View {
             let isGame = Game.stage(workout.plan) != nil, journey = Journey.of(workout.plan)
             let chosen = min(selected ?? workout.sets.count - 1, workout.sets.count - 1), unit = workout.plan?.unit ?? "세트"
             VStack(spacing: px(12)) {
-                Color.clear.frame(height: px(172))
+                Color.clear.frame(height: px(workout.plan?.move == nil ? 172 : 96))
                     .background(GeometryReader { area in
                         let frame = area.frame(in: .global)
                         Color.clear.preference(key: CelebrationKey.self, value: CGPoint(x: frame.midX, y: frame.midY))
                     })
                 VStack(spacing: px(2)) {
-                    Text(isGame ? workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" : journey != nil ? workout.passes ? "\(workout.title) 완주!" : "오늘은 여기까지!" : "잘하셨습니다").lineLimit(1).minimumScaleFactor(0.7).text(32, .bold).accessibilityAddTraits(.isHeader)
-                    Text((journey == .ski ? "\(grouped(workout.reps * 10))m 내려왔습니다" : journey == .run ? "장애물 \(workout.reps)개를 넘었습니다" : workout.title) + (isGame ? "" : journey == nil && workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : gained(workout)))
+                    Text(isGame ? workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" : journey == .press ? "수고했어요!" : journey != nil ? workout.passes ? "\(workout.title) 완주!" : "오늘은 여기까지!" : "잘하셨습니다").lineLimit(1).minimumScaleFactor(0.7).text(32, .bold).accessibilityAddTraits(.isHeader)
+                    Text(summary(workout) + (isGame ? "" : journey == nil && workout.plan?.step != nil && !workout.passes ? " · 다음에 이 단계를 다시 합니다" : gained(workout)))
                         .text(14).foregroundStyle(theme.quiet)
                 }
                 HStack {
@@ -285,6 +298,7 @@ struct DoneView: View {
                     big("\(Int(workout.energy.rounded()))", "칼로리")
                 }
                 Spacer(minLength: 0)
+                if let kg = workout.plan?.kg { feeling(workout.isFinding ? base ?? library.settings.kg : kg, isFound: workout.isFinding && !workout.passes) }
                 if isGame { GameReward(workout: workout) } else if !workout.hearts.isEmpty { hearts(workout) }
                 VStack(spacing: px(9)) {
                     HStack {
@@ -306,6 +320,35 @@ struct DoneView: View {
             .onAppear { withAnimation(isStill ? nil : .easeOut(duration: 1.2).delay(0.3)) { shown = workout.reps } }
             .onChange(of: workout.reps) { shown = workout.reps }
         }
+    }
+
+    private func summary(_ workout: Workout) -> String {
+        switch Journey.of(workout.plan) {
+        case .ski?: return "\(grouped(workout.reps * 10))m 내려왔습니다"
+        case .run?: return "장애물 \(workout.reps)개를 넘었습니다"
+        case .sky?: return "\(grouped(Journey.climbed(workout)))m 날아올랐습니다"
+        case .press?: return workout.pressed
+        default: return workout.title
+        }
+    }
+
+    /// 덤벨 무게가 어땠는지 물어 다음 무게를 정한다. 고른 것을 바꾸면 처음 무게에서 다시 정한다.
+    private func feeling(_ kg: Double, isFound: Bool) -> some View {
+        let step = library.settings.kgStep, next = [min(40, kg + step), kg, max(step, kg - step)]
+        return VStack(spacing: px(9)) {
+            HStack {
+                Text(isFound ? "시작 무게는 한 손 \(kg.formatted())kg" : "한 손 \(kg.formatted())kg, 어땠나요?").text(16, .bold)
+                Spacer()
+                if !isFound { Text(feel.map { $0 == 1 ? "다음에도 \(kg.formatted())kg" : "다음에는 \(next[$0].formatted())kg" } ?? "다음 무게를 정해요").text(14, .semibold).foregroundStyle(feel == nil ? theme.quiet : theme.accent) }
+            }
+            .monospacedDigit()
+            if !isFound { Segments(choices: [(0, "가벼웠어요"), (1, "딱 좋아요"), (2, "무거웠어요")], value: Binding(get: { feel ?? -1 }, set: {
+                base = kg
+                feel = $0
+                library.settings.kg = next[$0]
+            })) }
+        }
+        .card(14, 10)
     }
 
     private func gained(_ workout: Workout) -> String {

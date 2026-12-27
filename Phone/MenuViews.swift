@@ -127,6 +127,7 @@ private struct HeatMap: View {
 }
 
 struct SquatView: View {
+    @Binding var page: Page
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var live: LiveWorkout
     @Environment(\.theme) private var theme
@@ -139,9 +140,10 @@ struct SquatView: View {
                 Spacer()
                 watch
             }
+            press
             Segments(choices: [(.reps, "개수"), (.interval, "인터벌"), (.time, "시간"), (.free, "자유")], value: settings.mode)
             Spacer(minLength: 0)
-            SquattingPerson(theme: theme).frame(height: px(210))
+            SquattingPerson(theme: theme).frame(height: px(170))
             Group {
                 switch library.settings.mode {
                 case .reps:
@@ -184,6 +186,25 @@ struct SquatView: View {
             Spacer(minLength: 0)
             WideButton("시작") { live.start(library.settings.plan) }
         }
+    }
+
+    /// 덤벨 운동으로 가는 줄.
+    private var press: some View {
+        Button { page = .web(Journey.press.program) } label: {
+            HStack(spacing: px(12)) {
+                Image(systemName: "dumbbell.fill").text(20, .semibold).foregroundStyle(theme.accent)
+                VStack(alignment: .leading, spacing: px(1)) {
+                    Text(Journey.press.names[0]).text(17, .bold)
+                    Text("덤벨 · 이두와 어깨를 한 번에").text(14).foregroundStyle(theme.quiet)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").text(15, .bold).foregroundStyle(theme.quiet)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .card(18, 10)
+        }
+        .buttonStyle(Springy())
     }
 
     private var watch: some View {

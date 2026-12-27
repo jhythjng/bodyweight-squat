@@ -11,6 +11,8 @@ final class LiveWorkout: ObservableObject {
     @Published private(set) var heartRate: Int?
     @Published private(set) var calories: Double?
     @Published private(set) var isLost = false
+    /// 덤벨을 끝까지 밀지 않아 세지 않은 횟수.
+    @Published private(set) var halves = 0
     /// 완료 화면에서 고치는 운동.
     @Published var result: Workout?
     /// 저장하지 않고 넘어간 운동. 잠시 되돌릴 수 있다.
@@ -208,6 +210,10 @@ final class LiveWorkout: ObservableObject {
         if stage == .connecting { stage = .running }
         heartRate = snapshot.heartRate ?? heartRate
         calories = snapshot.calories ?? calories
+        if let new = snapshot.halves, new > halves {
+            halves = new
+            say("끝까지 밀어 주세요")
+        }
         refresh()
     }
 
@@ -414,6 +420,7 @@ final class LiveWorkout: ObservableObject {
         heartRate = nil
         calories = nil
         restStart = nil
+        halves = 0
         finished = nil
         isLost = false
     }
@@ -432,6 +439,7 @@ final class FakeWatch {
     private var coach: Coach?
     private var timer: Timer?
     private var squats = FakeSquats()
+    private var press = FakePress()
     private var rate = 96.0
     private var ticks = 0
     var isSilent = false
@@ -439,11 +447,12 @@ final class FakeWatch {
     func start(_ plan: Plan, report: @escaping (Snapshot) -> Void) {
         coach = Coach(plan: plan, now: Date())
         squats = FakeSquats()
+        press = FakePress()
         rate = 96
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1 / SquatCounter.hz, repeats: true) { [weak self] _ in
             guard let self, self.coach != nil else { return }
-            let now = Date(), value = self.squats.next()
+            let now = Date(), value = plan.move == .press ? self.press.next() : self.squats.next()
             _ = self.coach?.tick(now)
             let event = self.coach?.motion(value.acceleration, value.gravity, now)
             self.ticks += 1

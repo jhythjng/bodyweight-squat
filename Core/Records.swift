@@ -14,6 +14,7 @@ struct Records: Equatable {
         var id: String { name }
     }
 
+    /// 스쿼트만 더한다. 덤벨은 경험치와 칼로리, 이어 온 날에만 넣는다.
     let daily: [Int]
     let energy: [Double]
     let total: Int
@@ -29,23 +30,24 @@ struct Records: Equatable {
 
     init(_ workouts: [Workout], now: Date, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
-        var sums: [Int: Int] = [:], heats: [Int: Double] = [:]
+        var sums: [Int: Int] = [:], moved: [Int: Int] = [:], heats: [Int: Double] = [:]
         for workout in workouts {
             let day = calendar.startOfDay(for: workout.start)
             let ago = calendar.dateComponents([.day], from: day, to: today).day ?? 0
-            sums[ago, default: 0] += workout.reps
+            if workout.isSquat { sums[ago, default: 0] += workout.reps }
+            moved[ago, default: 0] += workout.reps
             heats[ago, default: 0] += workout.energy
         }
         daily = (0..<Self.days).reversed().map { sums[$0] ?? 0 }
         energy = (0..<Self.days).reversed().map { heats[$0] ?? 0 }
         total = sums.values.reduce(0, +)
         best = sums.values.max() ?? 0
-        func did(_ ago: Int) -> Bool { (sums[ago] ?? 0) > 0 }
+        func did(_ ago: Int) -> Bool { (moved[ago] ?? 0) > 0 }
         var first = did(0) ? 0 : 1, run = 0
         while did(first) { run += 1; first += 1 }
         streak = run
         var most = 0, current = 0, previous: Int?
-        for ago in sums.filter({ $0.value > 0 }).keys.sorted() {
+        for ago in moved.filter({ $0.value > 0 }).keys.sorted() {
             current = previous == ago - 1 ? current + 1 : 1
             most = max(most, current)
             previous = ago

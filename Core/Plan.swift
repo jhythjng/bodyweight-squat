@@ -26,9 +26,18 @@ struct Plan: Codable, Equatable {
     var step: Step?
     /// 있으면 손목 움직임을 기록한다.
     var recording: Recording.Kind?
+    /// 스쿼트가 아닌 운동. 없으면 스쿼트다.
+    var move: Move?
+    /// 한 손에 든 덤벨의 무게(kg).
+    var kg: Double?
+
+    enum Move: String, Codable {
+        /// 컬 앤 아놀드 프레스.
+        case press
+    }
 
     static func recording(_ kind: Recording.Kind, _ settings: Settings) -> Plan {
-        Plan(title: kind.name, goals: [.free], age: settings.age, theme: settings.theme, recording: kind)
+        Plan(title: kind.name, goals: [.free], age: settings.age, theme: settings.theme, recording: kind, move: kind == .press ? .press : nil)
     }
 
     /// `set`번째 세트를 끝낸 뒤 쉬는 시간. 1부터.

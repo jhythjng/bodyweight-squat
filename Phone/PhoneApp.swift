@@ -56,6 +56,7 @@ enum Page: Hashable {
         case .stats, .level, .medals: return .home
         case .days: return .programs
         case .tuning: return .settings
+        case .web(Journey.press.program): return .squat
         case .web, .stages, .tv: return .game
         default: return self
         }
@@ -110,7 +111,7 @@ struct RootView: View {
                 Climber(theme: theme, climb: climb, isPaused: live.flow?.isPaused == true).ignoresSafeArea()
             }
             if live.stage == .done, !isWeb, celebration != .zero {
-                Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration).ignoresSafeArea()
+                Celebration(theme: theme, level: Game.stage(live.plan) == nil ? 1 : library.records.level.number, center: celebration, scale: live.plan?.move == nil ? 1 : 0.6).ignoresSafeArea()
             }
             if !tv.isOn { CueView(isTV: false) }
             if live.undo != nil { undoBar }
@@ -127,7 +128,7 @@ struct RootView: View {
         .onChange(of: live.stage) { old, new in
             stayAwake()
             isAsking = false
-            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program || Journey.of(live.plan) != nil ? .game : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
+            if new == .none, live.plan?.recording != nil { page = .tuning } else if old == .done, new == .none { page = live.plan?.step.map { $0.program == Game.program || Journey.of(live.plan)?.isGame == true ? .game : Journey.of(live.plan) != nil ? .squat : .days($0.program) } ?? (live.undo == nil ? .home : .squat) }
         }
         .onChange(of: tv.isOn, initial: true) {
             live.sounds.follow(tv: tv.isOn)
@@ -237,7 +238,7 @@ struct RootView: View {
         case .web: if let journey { RemotePick(journey: journey) { page = cameFrom } }
         case .tv: TVGuide { page = .game }
         case .home: HomeView(page: $page)
-        case .squat: SquatView()
+        case .squat: SquatView(page: $page)
         case .game: LobbyView(page: $page)
         case .programs: ProgramsView(page: $page)
         case .settings: SettingsView(page: $page)
@@ -289,7 +290,7 @@ struct RootView: View {
         case "settings": page = .settings
         case "stats": page = .stats
         case "tuning": page = .tuning
-        case "ski", "run": page = .web(defaults.string(forKey: "page")!)
+        case "ski", "run", "sky", "press": page = .web(defaults.string(forKey: "page")!)
         case "stages": page = .stages
         case "tv": page = .tv
         case "level": page = .level
@@ -369,7 +370,7 @@ private struct TabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             item(.home, "홈") { Image(systemName: page.tab == .home ? "house.fill" : "house").text(20, .medium) }
-            item(.squat, "스쿼트") { SquatIcon(size: px(25), color: page.tab == .squat ? theme.accent : theme.quiet) }
+            item(.squat, "운동") { SquatIcon(size: px(25), color: page.tab == .squat ? theme.accent : theme.quiet) }
             item(.game, "게임") { Image(systemName: page.tab == .game ? "gamecontroller.fill" : "gamecontroller").text(20, .medium) }
             item(.programs, "프로그램") { Image(systemName: page.tab == .programs ? "flag.fill" : "flag").text(20, .medium) }
             item(.settings, "설정") { Image(systemName: page.tab == .settings ? "gearshape.fill" : "gearshape").text(20, .medium) }

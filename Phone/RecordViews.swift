@@ -100,7 +100,7 @@ struct LevelView: View {
                 }
             }
             .card(18, 4)
-            Text("스쿼트 한 개에 경험치 10. 프로그램 단계나 게임 스테이지를 끝까지 하면 더 받습니다.")
+            Text("한 개에 경험치 10. 프로그램 단계나 게임 스테이지를 끝까지 하면 더 받습니다.")
                 .text(14).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

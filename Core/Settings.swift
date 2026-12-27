@@ -19,6 +19,9 @@ struct Settings: Codable, Equatable {
     var rounds = 8
     // 시간(분)
     var minutes = 5
+    /// 한 손에 드는 덤벨의 무게와 한 칸(kg). 하늘 주먹과 덤벨 운동이 함께 쓴다.
+    var kg = 4.0
+    var kgStep = 1.0
     /// 이어서 할 프로그램과 프로그램마다 끝낸 단계 수.
     var program = Program.all[0].id
     var steps: [String: Int] = [:]
@@ -46,6 +49,8 @@ struct Settings: Codable, Equatable {
         read(.pause, &pause)
         read(.rounds, &rounds)
         read(.minutes, &minutes)
+        read(.kg, &kg)
+        read(.kgStep, &kgStep)
         read(.program, &program)
         read(.steps, &steps)
         read(.speaks, &speaks)

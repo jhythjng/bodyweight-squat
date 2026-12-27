@@ -53,7 +53,7 @@ struct TVGuide: View {
     }
 }
 
-/// 스키의 산과 달리기의 코스를 고르는 리모컨. 고른 것은 티비에 바로 보인다.
+/// 웹 게임의 코스와 덤벨 운동을 고르는 리모컨. 고른 것은 티비에 바로 보인다.
 struct RemotePick: View {
     @EnvironmentObject private var volumes: Volumes
     @EnvironmentObject private var library: Library
@@ -92,8 +92,9 @@ struct RemotePick: View {
 
     @ViewBuilder private func choices(_ menu: WebGame.Menu) -> some View {
         let done = library.records.courses(journey)
-        VStack(spacing: px(5)) {
-            ForEach(journey.names.indices, id: \.self) { i in
+        // 개수가 적히지 않는 코스는 이름이 짧으니 두 줄로 놓아 자리를 아낀다.
+        LazyVGrid(columns: Array(repeating: GridItem(spacing: px(5)), count: journey.reps.isEmpty ? 2 : 1), spacing: px(5)) {
+            ForEach(journey.isGame ? Array(journey.names.indices) : [], id: \.self) { i in
                 let isOn = i == menu.course
                 Button { web.pick(.init(course: i)) } label: {
                     HStack(spacing: px(8)) {
@@ -101,7 +102,7 @@ struct RemotePick: View {
                         if menu.grades.indices.contains(i) { Text(menu.grades[i]).text(14).opacity(0.85) }
                         Spacer()
                         if done.contains(i) { Image(systemName: "checkmark.circle.fill").text(16).accessibilityLabel("끝냄") }
-                        Text("\(journey.reps[i])개").text(17, .bold).monospacedDigit()
+                        if let reps = reps(i) { Text("\(reps)개").text(17, .bold).monospacedDigit() }
                     }
                     .foregroundStyle(isOn ? theme.onAccent : .white)
                     .padding(.horizontal, px(16))
@@ -110,15 +111,17 @@ struct RemotePick: View {
                 }
                 .buttonStyle(Springy())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(journey.names[i]), 스쿼트 \(journey.reps[i])개\(done.contains(i) ? ", 끝냄" : "")")
+                .accessibilityLabel("\(journey.names[i])\(reps(i).map { ", 스쿼트 \($0)개" } ?? "")\(done.contains(i) ? ", 끝냄" : "")")
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             }
         }
         .ticks(menu.course)
         Spacer(minLength: 0)
+        if let moves = menu.moves, !moves.isEmpty { row("운동", moves, menu.ex ?? 0) { .init(ex: $0) } }
+        if let kg = menu.kg, kg > 0 { weight(kg) }
         row("난이도", menu.levels, menu.level) { .init(level: $0) }
-        row("주인공", menu.people, menu.hero) { .init(hero: $0) }
-        row("풍경", menu.themes, menu.theme) { .init(theme: $0) }
+        if !menu.people.isEmpty { row("주인공", menu.people, menu.hero) { .init(hero: $0) } }
+        if !menu.themes.isEmpty { row("풍경", menu.themes, menu.theme) { .init(theme: $0) } }
         Spacer(minLength: 0)
         HStack {
             Text(menu.plan)
@@ -130,7 +133,22 @@ struct RemotePick: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .card(18, 12)
-        WideButton("출발") { web.pick(.init(start: true)) }
+        WideButton(journey == .sky ? "날아오르기" : journey.isGame ? "출발" : "시작") { web.pick(.init(start: true)) }
+    }
+
+    /// 세트마다 할 개수가 정해진 코스의 개수.
+    private func reps(_ course: Int) -> Int? { journey.reps.indices.contains(course) ? journey.reps[course] : nil }
+
+    private func weight(_ kg: Double) -> some View {
+        let step = library.settings.kgStep
+        return HStack {
+            RoundButton(symbol: "minus", label: "가볍게") { web.pick(.init(kg: max(step, kg - step))) }
+            Spacer()
+            Text("한 손 \(kg.formatted())kg").text(20, .bold).monospacedDigit()
+            Spacer()
+            RoundButton(symbol: "plus", label: "무겁게") { web.pick(.init(kg: kg + step)) }
+        }
+        .card(14, 5)
     }
 
     private func row(_ name: String, _ names: [String], _ value: Int, _ make: @escaping (Int) -> WebGame.Pick) -> some View {
@@ -199,7 +217,7 @@ struct RemoteView: View {
             Spacer(minLength: 0)
             LiveHeartCard()
             if isRest {
-                if let menu = web.menu, web.web != nil {
+                if let menu = web.menu, web.web != nil, !menu.themes.isEmpty {
                     VStack(alignment: .leading, spacing: px(4)) {
                         Text("다음 세트 풍경").text(14, .semibold).foregroundStyle(theme.quiet).padding(.leading, px(6))
                         Segments(choices: menu.themes.enumerated().map { ($0.offset, $0.element) },

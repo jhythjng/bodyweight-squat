@@ -194,6 +194,8 @@ struct Celebration: View {
     var level = 1
     /// 사람이 설 곳의 가운데(화면 좌표).
     let center: CGPoint
+    /// 자리가 좁은 화면에서는 줄여 그린다.
+    var scale = 1.0
 
     var body: some View {
         GeometryReader { area in
@@ -207,6 +209,7 @@ struct Celebration: View {
                     pen.moved(110, 135) { person($0, t) }
                 }
                 .frame(width: box.width, height: box.height)
+                .scaleEffect(scale)
                 .position(center)
                 if t > 0.65, t < 7.65, !isStill {
                     Canvas { context, _ in

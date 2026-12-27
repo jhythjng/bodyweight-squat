@@ -35,6 +35,8 @@ struct Snapshot: Codable, Equatable {
     var done: [UUID]
     /// 끝난 운동 전체.
     var result: Workout?
+    /// 덤벨을 끝까지 밀지 않아 세지 않은 횟수.
+    var halves: Int?
 }
 
 extension WorkoutFlow {
@@ -62,9 +64,9 @@ struct Coach {
     private(set) var flow: WorkoutFlow
     private(set) var heartRate: Int?
     var calories: Double?
-    private var counter = SquatCounter()
+    private var counter: RepCounter
     /// 쉬거나 준비하는 동안에도 끊지 않고 세는 것. 새로 세기 시작한 `counter`는 이미 앉는 중이던 첫 개를 놓친다.
-    private var warm = SquatCounter()
+    private var warm: RepCounter
     /// 이번에 세기 시작한 때와, `warm`이 첫 개를 대신 센 때.
     private var began = Date.distantPast, helped: Date?
     private var isFirst = true
@@ -79,14 +81,20 @@ struct Coach {
     /// 이만큼 아무 일도 없으면 끝내는 것을 잊은 것으로 본다.
     static let forgotten = 900.0
 
+    /// 덤벨을 끝까지 밀지 않아 세지 않은 횟수. 운동 전체에서 센다.
+    private(set) var halves = 0
+
     init(plan: Plan, now: Date) {
         flow = WorkoutFlow(plan: plan, now: now)
+        counter = RepCounter(plan.move)
+        warm = counter
         touched = now
     }
 
     mutating func motion(_ acceleration: Vector, _ gravity: Vector, _ now: Date) -> WorkoutFlow.Event? {
-        let isMove = warm.add(acceleration: acceleration, gravity: gravity)
+        let missed = warm.halves, isMove = warm.add(acceleration: acceleration, gravity: gravity)
         guard flow.isCounting else { return isMove ? hurry(now) : nil }
+        halves += warm.halves - missed
         if counter.add(acceleration: acceleration, gravity: gravity) {
             // 방금 `warm`이 센 바로 그 한 개다.
             if let helped, now.timeIntervalSince(helped) < 0.6 { return nil }
@@ -142,7 +150,7 @@ struct Coach {
         var light = flow.light
         if isBrief { light.replaceHearts([]) }
         return Snapshot(number: number, sent: now, flow: light, heartRate: heartRate, calories: calories,
-                        done: done, result: isReceived ? nil : result)
+                        done: done, result: isReceived ? nil : result, halves: halves)
     }
 
     var result: Workout? { flow.workout(calories: calories) }
@@ -152,7 +160,7 @@ struct Coach {
         let was = flow.isCounting
         let event = change(&flow)
         if flow.isCounting, !was || event == .setStarted {
-            counter = SquatCounter()
+            counter = RepCounter(flow.plan.move)
             began = now
             helped = nil
             isFirst = true

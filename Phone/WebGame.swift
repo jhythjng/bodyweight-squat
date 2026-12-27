@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 import WebKit
 
-/// 웹으로 그린 게임 화면(Phone/Ski, Phone/Run)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
+/// 웹으로 그린 게임 화면(Phone/Ski, Phone/Run, Phone/Sky, Phone/Press)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
 /// 화면 파일은 모두 앱 안에 있어 인터넷 없이 돈다.
 final class WebGame: NSObject, ObservableObject {
     /// 화면이 할 일을 다 했다. 완료 화면으로 넘어가도 된다.
@@ -17,6 +17,11 @@ final class WebGame: NSObject, ObservableObject {
         var rep: String
         var grades, levels, people, themes: [String]
         var plan, time: String
+        /// 스쿼트와 덤벨 가운데 고르는 게임에서만 온다.
+        var moves: [String]?
+        var ex: Int?
+        /// 한 손에 드는 무게. 맨몸이면 0이다.
+        var kg: Double?
     }
 
     /// 리모컨에서 누른 것. 누른 것 하나만 채워 보낸다.
@@ -24,6 +29,8 @@ final class WebGame: NSObject, ObservableObject {
         var course, level, hero, theme, next: Int?
         var rep: String?
         var start: Bool?
+        var ex: Int?
+        var kg: Double?
     }
 
     private(set) var journey = Journey.ski
@@ -156,6 +163,11 @@ final class WebGame: NSObject, ObservableObject {
         var why = 0, course = 0, level = 0
         /// 지난번에 한 개에 걸린 시간. 처음이면 0.
         var pace = 0.0
+        /// 덤벨로 하면 1.
+        var ex = 0
+        var kg = 0.0
+        /// 덤벨을 끝까지 밀지 않아 세지 않은 횟수.
+        var half = 0
     }
 
     private var state: State {
@@ -164,6 +176,9 @@ final class WebGame: NSObject, ObservableObject {
         state.course = course
         state.level = index % Journey.levels
         state.pace = journey.lastPace(course, library.workouts) ?? 0
+        state.ex = live.plan?.move == nil ? 0 : 1
+        state.kg = live.plan?.kg ?? 0
+        state.half = live.halves
         guard live.stage != .connecting, let flow = live.flow else { return state }
         switch flow.phase {
         case .ready: state.phase = "ready"
@@ -202,6 +217,11 @@ final class WebGame: NSObject, ObservableObject {
         var rep = "mel"
         var theme = 0, hero = 0, course = 0, level = 1
         var zones: [Double]?
+        var ex: Int?
+        /// 무게는 하늘 주먹과 덤벨 운동이 함께 쓰므로 설정에 둔다.
+        var kg, step: Double?
+        /// 화면 덜 흔들기.
+        var calm: Bool?
     }
 
     private struct Message: Decodable {
@@ -209,7 +229,7 @@ final class WebGame: NSObject, ObservableObject {
         var start: Journey.Course?
         var prefs: Prefs?
         var more: Double?
-        var sound, data, play, say, pace: String?
+        var sound, data, play, say, song, pace: String?
         var volume, wind: Double?
         var menu: Menu?
     }
@@ -225,10 +245,16 @@ final class WebGame: NSObject, ObservableObject {
             prefs.vol = 50
             prefs.rep = live.volumes.rep
             prefs.zones = HeartZones(age: library.settings.age).starts
+            prefs.kg = library.settings.kg
+            prefs.step = library.settings.kgStep
             call("prefs", prefs)
             push()
         }
-        if let prefs = message.prefs { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: journey.program) }
+        if let prefs = message.prefs {
+            UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: journey.program)
+            if let kg = prefs.kg, kg != library.settings.kg { library.settings.kg = kg }
+            if let step = prefs.step, step != library.settings.kgStep { library.settings.kgStep = step }
+        }
         if let menu = message.menu { self.menu = menu }
         if let course = message.start, let plan = journey.plan(course, library.settings) {
             isOver = false
@@ -258,6 +284,7 @@ final class WebGame: NSObject, ObservableObject {
         if let wind = message.wind {
             live.sounds.blow(wind)
         }
+        if let song = message.song { live.sounds.hum(song.isEmpty ? nil : song) }
         if message.hear == true { live.volumes.isShown = true }
         if let isPaused = message.pause { live.setPaused(isPaused) }
         if message.more != nil { live.extendRest(15) }

@@ -504,7 +504,7 @@ struct TVDone: View {
 
     private func title(_ workout: Workout) -> String {
         if Game.stage(workout.plan) != nil { return workout.passes ? "스테이지 클리어!" : "여기까지! 다시 도전해요" }
-        if Journey.of(workout.plan) != nil { return workout.passes ? "\(workout.title) 완주!" : "오늘은 여기까지!" }
+        if let journey = Journey.of(workout.plan) { return !journey.isGame ? "수고했어요!" : workout.passes ? "\(workout.title) 완주!" : "오늘은 여기까지!" }
         return "잘하셨습니다"
     }
 
@@ -512,6 +512,8 @@ struct TVDone: View {
         switch Journey.of(workout.plan) {
         case .ski?: return "\(grouped(workout.reps * 10))m 내려왔습니다"
         case .run?: return "장애물 \(workout.reps)개를 넘었습니다"
+        case .sky?: return "\(grouped(Journey.climbed(workout)))m 날아올랐습니다"
+        case .press?: return workout.pressed
         default: return workout.title
         }
     }
