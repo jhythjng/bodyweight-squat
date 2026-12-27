@@ -44,7 +44,7 @@ function show(m){S.mode=m;$('pick').hidden=m!=='pick';$('ride').hidden=!['fly','
 const fade=on=>$('fade').classList.toggle('on',on);
 function reset(total=0){S.total=total;S.part=total/E.n;flock.b.forEach((b,i)=>b.k=i<done()+total?1:0);trails.forEach(t=>t.a=[])}
 function home(){save.site=0;S.fresh_=false;S.fin=0;S.moving=false;fade(false);S.paused=false;show('pick');stand();S.hr=96;pick()}
-function stand(){world();reset();S.pad=0;W.perch(0,padD(0),padY(0));W.perches[1].visible=false;S.d=padD(0);S.y=padY(0)+1.1;S.pitch=S.roll=S.v=0;S.mix=0;S.snap=true;S.py=S.y}
+function stand(){world();reset();S.pad=0;W.perch(0,padD(0),padY(0));W.perches[1].visible=false;S.d=padD(0);S.y=padY(0)+1.1;S.pitch=S.roll=S.v=0;S.mix=0;S.snap=true;S.py=S.y;pos.set(pathX(S.d),S.y,-S.d);S.yaw=-Math.atan(slopeX(S.d))}
 const SEC=ALL*MOVE.L+EX.reduce((a,e)=>a+e.rests.reduce((x,y)=>x+y,0),0)+BREAK*LAST;
 function pick(){press('people',save.hero);put('plan',`모두 ${ALL}개`);put('mins',`${SETS}세트 · 약 ${Math.round(SEC/60)}분`);put('kgt',kgs(save.kg)+'kg');me=crew[save.hero];crew.forEach(c=>{c.root.visible=c===me;c.w.load(save.kg)});put('half',E.half);keep()}
 function start(){audio();keep();home();Object.assign(S,{goals:goals(),set:0,time:0,ask:false,hr:98,high:0,quit:false});launch()}
