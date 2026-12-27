@@ -512,7 +512,7 @@ struct TVDone: View {
         switch Journey.of(workout.plan) {
         case .ski?: return "\(grouped(workout.reps * 10))m 내려왔습니다"
         case .run?: return "장애물 \(workout.reps)개를 넘었습니다"
-        case .sky?: return "\(grouped(Journey.climbed(workout)))m 날아올랐습니다"
+        case .sky?, .tour?: return "\(grouped(Journey.climbed(workout)))m 날아올랐습니다"
         case .press?: return workout.pressed
         default: return workout.title
         }

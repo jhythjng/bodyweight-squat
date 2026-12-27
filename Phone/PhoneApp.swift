@@ -290,7 +290,7 @@ struct RootView: View {
         case "settings": page = .settings
         case "stats": page = .stats
         case "tuning": page = .tuning
-        case "ski", "run", "sky", "press": page = .web(defaults.string(forKey: "page")!)
+        case "ski", "run", "sky", "tour", "press": page = .web(defaults.string(forKey: "page")!)
         case "stages": page = .stages
         case "tv": page = .tv
         case "level": page = .level

@@ -2,7 +2,7 @@ import Foundation
 
 /// 화면을 웹 파일로 그리는 게임. 코스와 난이도, 세트를 나누는 법은 화면이 정하고, 워치는 보통 개수 운동으로 알고 센다.
 struct Journey: Equatable {
-    /// 화면 파일이 든 폴더(Phone/Ski, Phone/Run, Phone/Sky, Phone/Press).
+    /// 화면 파일이 든 폴더(Phone/Ski, Phone/Run, Phone/Sky, Phone/Tour, Phone/Press).
     var folder: String
     /// 기록에 남는 이름. 화면이 앱과 주고받을 때도 쓴다.
     var program: String
@@ -17,9 +17,11 @@ struct Journey: Equatable {
     static let run = Journey(folder: "Run", program: "run", names: ["고양이 골목", "방방 운동장", "한강 징검다리", "서울 옥상", "올림픽 성화탑"], reps: [20, 40, 60, 90, 120])
     /// 하늘을 난다. 스쿼트로도 덤벨로도 할 수 있어 개수는 화면이 정한다.
     static let sky = Journey(folder: "Sky", program: "sky", names: ["제주의 봄", "남해 노을", "설악 단풍", "서울의 밤", "백두산 겨울"], reps: [])
+    /// 컬아놀드 코스. 하늘 주먹의 다섯 풍경을 웜업부터 마무리까지 아홉 세트로 한 번에 잇는다.
+    static let tour = Journey(folder: "Tour", program: "tour", names: ["컬아놀드 코스"], reps: [90])
     /// 게임은 아니지만 같은 방법으로 화면을 그리는 덤벨 운동. 운동 탭에서 연다.
     static let press = Journey(folder: "Press", program: "press", names: ["컬 앤 아놀드 프레스", "무게 찾기"], reps: [])
-    static let all = [ski, run, sky, press]
+    static let all = [ski, run, sky, tour, press]
     var isGame: Bool { program != "press" }
 
     /// 화면에서 고른 코스. 세트마다 할 개수와 그 사이 휴식(초)이 들어 있다.
@@ -42,9 +44,13 @@ struct Journey: Equatable {
                     move: course.move, kg: course.move == nil ? nil : course.kg.map { min(max($0, 0.5), 60) })
     }
 
-    /// 하늘 주먹에서 날아오른 높이(m). 어느 운동으로 하든 한 코스는 약 750m다. 화면(game.js의 high)과 같은 셈이다.
+    /// 하늘 주먹에서 날아오른 높이(m). 어느 운동으로 하든 한 풍경은 약 750m다. 화면(game.js의 high)과 같은 셈이다.
     static func climbed(_ workout: Workout) -> Int {
-        Int((Double(workout.reps) * 1_300 / (workout.plan?.move == nil ? 30 : 24) * tan(.pi / 6)).rounded())
+        // 컬아놀드 코스는 세트가 하나인 가운데 세 풍경에서 한 개에 더 멀리 난다.
+        let length = of(workout.plan) == tour
+            ? workout.sets.enumerated().reduce(0) { $0 + Double($1.element.reps) * 1_300 / ((3...5).contains($1.offset) ? 16 : 30) }
+            : Double(workout.reps) * 1_300 / (workout.plan?.move == nil ? 30 : 24)
+        return Int((length * tan(.pi / 6)).rounded())
     }
 
     static func of(_ plan: Plan?) -> Journey? { all.first { $0.program == plan?.step?.program } }

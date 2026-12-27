@@ -59,4 +59,30 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(records.nextCourse(.ski), 0)
         XCTAssertEqual(Journey.run.names.count, Journey.run.reps.count)
     }
+
+    /// 컬아놀드 코스: 웜업 세 세트, 본세트 세 번, 마무리 세 세트를 한 번에 잇는다.
+    func testTourRunsNineSetsByItself() throws {
+        // 앱은 덤벨을 내리는 3초를 더해 받는다(Phone/Tour/game.js의 RESTS).
+        let rests = [13.0, 33, 33, 33, 33, 33, 33, 33]
+        let plan = try XCTUnwrap(Journey.tour.plan(.init(course: 0, level: 0, name: "컬아놀드 코스", goals: Array(repeating: 10, count: 9), rests: rests, move: .press, kg: 4), Settings()))
+        XCTAssertEqual(Journey.of(plan), .tour)
+        XCTAssertTrue(Journey.tour.isGame)
+        var flow = WorkoutFlow(plan: plan, now: at(0)), now = 0.0
+        _ = flow.tick(at(5))
+        now = 5
+        for set in 0..<9 {
+            XCTAssertEqual(flow.setNumber, set + 1)
+            for _ in 0..<10 { now += 6; _ = flow.rep(at(now)) }
+            guard set < 8 else { break }
+            XCTAssertTrue(flow.isResting)
+            XCTAssertEqual(flow.remaining(at(now)), rests[set], accuracy: 0.01)
+            now += rests[set] + 0.1
+            XCTAssertEqual(flow.tick(at(now)), .setStarted)
+        }
+        XCTAssertTrue(flow.isComplete)
+        let workout = try XCTUnwrap(flow.workout(calories: nil))
+        XCTAssertEqual(workout.reps, 90)
+        XCTAssertTrue(workout.passes)
+        XCTAssertEqual(Journey.climbed(workout), 2_908)
+    }
 }

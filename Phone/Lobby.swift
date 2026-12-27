@@ -3,7 +3,7 @@ import SwiftUI
 /// 게임 탭에 놓이는 게임 하나. 새 게임은 `LobbyView.games`에 하나 더하면 자리가 잡힌다.
 /// 모든 게임은 다섯 단계로 나뉘고, 같은 자리에 이름과 다음 목표, 진행 막대를 보여 준다.
 struct GameEntry: Identifiable {
-    enum Picture { case ski, run, monster, sky }
+    enum Picture { case ski, run, monster, sky, tour }
 
     var id: String
     var name: String
@@ -53,6 +53,10 @@ struct LobbyView: View {
                       next: isAll ? nil : "\(stage.isBoss ? "\(stage.world.name) 대장" : stage.name) \(stage.reps)개", page: .stages, picture: .monster),
             entry(.run, "장애물 달리기", unit: "코스", .run, records),
             entry(.sky, "하늘 주먹", unit: "풍경", .sky, records),
+            // 다섯 풍경을 한 번에 이으므로 나눠서 끝내지 않는다.
+            GameEntry(id: Journey.tour.program, name: Journey.tour.names[0], unit: "풍경",
+                      parts: Array(repeating: records.courses(.tour).isEmpty ? 0 : 1, count: 5),
+                      next: records.courses(.tour).isEmpty ? "제주 웜업부터 90개" : nil, page: .web(Journey.tour.program), picture: .tour),
         ]
         #if targetEnvironment(simulator)
         // 화면 검사용: -games 9 처럼 게임이 늘었을 때를 본다.
@@ -275,6 +279,7 @@ struct GamePicture: View {
         case .ski: photo("SkiPoster", place)
         case .run: photo("RunPoster", place)
         case .sky: photo("SkyPoster", .center)
+        case .tour: photo("TourPoster", .center)
         case .monster: DuelPicture(stage: Game.stages[0], level: level)
         }
     }

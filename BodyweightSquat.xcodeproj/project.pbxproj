@@ -75,6 +75,7 @@
 		5C1A0000000000000000000D /* Run in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A0000000000000000000C /* Run */; };
 		5C1A00000000000000000043 /* Press in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000042 /* Press */; };
 		5C1A00000000000000000041 /* Sky in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000040 /* Sky */; };
+		5C1A00000000000000000048 /* Tour in Resources */ = {isa = PBXBuildFile; fileRef = 5C1A00000000000000000047 /* Tour */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -161,6 +162,7 @@
 		5C1A0000000000000000000C /* Run */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Run; sourceTree = "<group>"; };
 		5C1A00000000000000000042 /* Press */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Press; sourceTree = "<group>"; };
 		5C1A00000000000000000040 /* Sky */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sky; sourceTree = "<group>"; };
+		5C1A00000000000000000047 /* Tour */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Tour; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -256,6 +258,7 @@
 				5C1A0000000000000000000C /* Run */,
 				5C1A00000000000000000042 /* Press */,
 				5C1A00000000000000000040 /* Sky */,
+				5C1A00000000000000000047 /* Tour */,
 			);
 			name = Phone;
 			path = Phone;
@@ -369,6 +372,7 @@
 				5C1A0000000000000000000D /* Run in Resources */,
 				5C1A00000000000000000043 /* Press in Resources */,
 				5C1A00000000000000000041 /* Sky in Resources */,
+				5C1A00000000000000000048 /* Tour in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

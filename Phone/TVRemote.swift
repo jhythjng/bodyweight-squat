@@ -111,7 +111,7 @@ struct RemotePick: View {
                 }
                 .buttonStyle(Springy())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(journey.names[i])\(reps(i).map { ", 스쿼트 \($0)개" } ?? "")\(done.contains(i) ? ", 끝냄" : "")")
+                .accessibilityLabel("\(journey.names[i])\(reps(i).map { ", \($0)개" } ?? "")\(done.contains(i) ? ", 끝냄" : "")")
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -119,7 +119,7 @@ struct RemotePick: View {
         Spacer(minLength: 0)
         if let moves = menu.moves, !moves.isEmpty { row("운동", moves, menu.ex ?? 0) { .init(ex: $0) } }
         if let kg = menu.kg, kg > 0 { weight(kg) }
-        row("난이도", menu.levels, menu.level) { .init(level: $0) }
+        if !menu.levels.isEmpty { row("난이도", menu.levels, menu.level) { .init(level: $0) } }
         if !menu.people.isEmpty { row("주인공", menu.people, menu.hero) { .init(hero: $0) } }
         if !menu.themes.isEmpty { row("풍경", menu.themes, menu.theme) { .init(theme: $0) } }
         Spacer(minLength: 0)
@@ -133,7 +133,7 @@ struct RemotePick: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .card(18, 12)
-        WideButton(journey == .sky ? "날아오르기" : journey.isGame ? "출발" : "시작") { web.pick(.init(start: true)) }
+        WideButton(journey == .sky || journey == .tour ? "날아오르기" : journey.isGame ? "출발" : "시작") { web.pick(.init(start: true)) }
     }
 
     /// 세트마다 할 개수가 정해진 코스의 개수.

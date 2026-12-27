@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 import WebKit
 
-/// 웹으로 그린 게임 화면(Phone/Ski, Phone/Run, Phone/Sky, Phone/Press)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
+/// 웹으로 그린 게임 화면(Phone/Ski, Phone/Run, Phone/Sky, Phone/Tour, Phone/Press)과 운동을 잇는다. 개수와 휴식은 워치가 정하고, 화면은 그것을 보여 주기만 한다.
 /// 화면 파일은 모두 앱 안에 있어 인터넷 없이 돈다.
 final class WebGame: NSObject, ObservableObject {
     /// 화면이 할 일을 다 했다. 완료 화면으로 넘어가도 된다.
@@ -145,7 +145,8 @@ final class WebGame: NSObject, ObservableObject {
 
     /// 쉬는 시간이 끝나 가는데 심박이 아직 높으면 15초 더 쉰다. 거꾸로 세기 시작하는 3초 전보다 먼저 정한다.
     private func stretchRest() {
-        guard let flow = live.flow, flow.isResting, !flow.isPaused, !live.isLost, let rate = live.heartRate, let start = live.restStart else { return }
+        // 컬아놀드 코스는 정한 시간만 쉬고 저절로 이어진다.
+        guard journey != .tour, let flow = live.flow, flow.isResting, !flow.isPaused, !live.isLost, let rate = live.heartRate, let start = live.restStart else { return }
         if extra.set != flow.setNumber { extra = (flow.setNumber, 0) }
         guard extra.times < 2, flow.remaining(live.now) < 4, rate > calm(start) else { return }
         extra.times += 1

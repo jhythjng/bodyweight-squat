@@ -21,7 +21,7 @@ add = lambda do |folder, targets|
     ref = group.new_file(name)
     targets.each do |t|
       t.source_build_phase.add_file_reference(ref) if name.end_with?('.swift')
-      t.resources_build_phase.add_file_reference(ref) if name.end_with?('.xcassets') || %w[Ski Run Sky Press].include?(name)
+      t.resources_build_phase.add_file_reference(ref) if name.end_with?('.xcassets') || %w[Ski Run Sky Tour Press].include?(name)
     end
   end
 end
